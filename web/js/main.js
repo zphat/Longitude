@@ -23,13 +23,10 @@ import { createEditor } from "./editor/index.js";
 import { mountInspector } from "./ui/inspector.js";
 import { mountLayers } from "./ui/layers.js";
 import { mountQuickbar } from "./ui/quickbar.js";
-import { openColorPicker } from "./ui/colorpicker.js";
-import { openFontPicker } from "./ui/fontpicker.js";
 // Export, feed preview, quick tools, the encoders and Settings load on first use.
-import { registerExportCommands, openExport, openFeedPreview, openQuickTool, loadCompress, loadedCompress, warmOnIntent, pinOnDemand } from "./ui/ondemand.js";
+import { registerExportCommands, openExport, openFeedPreview, openQuickTool, loadCompress, loadedCompress, warmOnIntent, pinOnDemand, openColorPicker, openFontPicker, installPalette, idleLoad } from "./ui/ondemand.js";
 import { loadMods, loadSettings, openSettings, registerModCommands, validateIndex } from "./mods/loader.js";
 import { defaultModsBase } from "./mods/paths.js";
-import { createPalette } from "./ui/palette.js";
 import { mountShell } from "./ui/shell.js";
 import { mountHome } from "./ui/home.js";
 import { installKeyboard } from "./ui/keyboard.js";
@@ -424,11 +421,8 @@ async function boot() {
   });
   // Pointing at Export, Preview, Settings or a quick tool starts loading it.
   warmOnIntent(document, [['[data-cmd="app.settings"]', loadSettings]]);
-  const palette = attempt("Command palette", () => createPalette(ctx));
-  if (palette) {
-    ctx.ui.openPalette = (q) => palette.open(q);
-    ctx.ui.closePalette = () => palette.close();
-  }
+  installPalette(ctx);
+  idleLoad();
 
   const shell = attempt("Top bar and tools", () => mountShell(ctx));
   // "Canvas settings" in the canvas menu clears the selection; make sure the panel showing them is visible.

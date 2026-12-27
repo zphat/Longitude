@@ -837,18 +837,19 @@ The bar: someone opens Longitude for the first time and makes a thumbnail
 without reading anything. It should feel calm, fast, and a little bit from the
 future. Fewer, better controls. Every pixel intentional.
 
+- `DESIGN.md` has the numbers (space, type, corners, control heights, motion)
+  and the rules. `tests/design-tokens.test.js` enforces the numbers.
 - Surfaces: the design sits on a full-bleed dark workspace (`--workspace`,
   faint dot grid, film grain). All chrome floats above it in rounded
-  `.island` panels (glass, 18 px radius, soft shadow) with `--gap` (10 px)
-  from the window edges. The artboard is the brightest thing on screen.
-- Color: graphite neutrals, ONE accent (`--accent`, acid lime) for the
-  current tool, the primary action, focus, selection and snap guides.
-  `--highlight` (sun-gold) only for "pay attention" moments (spacing guides,
-  unsaved, model downloading). Red only for destructive actions and errors.
-  Never introduce new hard-coded UI colors; use the tokens.
-- Type: Manrope for UI (12-13 px, weights 500-700), Syne for the wordmark and
-  big empty-state headings, Space Mono for numbers (sizes, zoom, file size).
-  Micro labels: `.micro` (10 px caps, tracked).
+  `.island` panels (glass, soft shadow) with `--gap` from the window edges.
+  The artboard is the brightest thing on screen.
+- Color: graphite neutrals, ONE accent (`--accent`, acid lime). Solid lime is
+  the primary action; the tool in hand, selection and snap guides use its soft
+  form or a line. `--highlight` (sun-gold) only for "pay attention" moments
+  (spacing guides, unsaved, check findings). Red only for destructive actions
+  and errors. Never introduce new hard-coded UI colors; use the tokens.
+- Type: Manrope for UI (tabular figures for sizes and zoom, `.num`), Syne for
+  the wordmark and big headings. Micro labels: `.micro`.
 - One primary (lime) button per view. Secondary actions are ghost or icon
   buttons with tooltips (`data-tip`, `data-kbd`).
 - Motion: 120-200 ms, `--ease` for movement, `--spring` for things that pop
@@ -867,3 +868,28 @@ future. Fewer, better controls. Every pixel intentional.
 - Accessibility: visible focus rings (`:focus-visible`), `aria-label` on icon
   buttons (controls.js does this from `tip`), 4.5:1 text contrast, hit
   targets >= 28 px, no information carried by color alone.
+
+## 16. Ready-made parts and composition (0.2)
+
+| File | What it does |
+| --- | --- |
+| `library/layouts.js` | The built-in layouts and `layoutDoc(id, w, h, fonts)`. The registry itself is in `features/presets.js` (`ctx.layouts`, `api.layouts`). |
+| `library/adapt.js` | `adaptDoc(doc, w, h)`: a design arranged again for another canvas. |
+| `library/textstyles.js`, `library/emoji.js` | Text looks (sized to the words) and the emoji list. |
+| `ui/library.js`, `ui/layoutcards.js` | The drawer (Layouts, Text, Elements, My kit) and the cards that draw a layout. |
+| `app/kit.js` | My kit: logos, text looks and colors kept in prefs. |
+| `features/compose.js` | Copy and paste style, enhance, split, text behind, other sizes, versions, using a layout. |
+| `features/check.js` | The thumbnail check: `checkDesign(ctx)`, `applyFix`, `fixAll`, `settle(doc, preset)`. |
+| `editor/slots.js` | Photo places: the buttons on them and how a picture fills one. |
+
+All of it loads on first use (`ui/ondemand.js`).
+
+- **Photo places.** An image layer with `slot: "photo" | "person"` and no
+  `asset` is an empty place. It shows a button on the canvas, never exports,
+  and keeps its position when a picture goes in.
+- **Groups.** Layers that share a `group` id are selected and moved together;
+  a double-click reaches one of them.
+- **Versions.** `doc.versions = { set, label }` ties designs that are takes on
+  one thumbnail. Each is a normal saved design; the set id finds the others.
+- **Compatibility.** Every new field is optional with a neutral default, so
+  designs from 0.1 open unchanged.

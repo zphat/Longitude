@@ -10,7 +10,7 @@ web/fonts/
   fonts.json            the list the app reads (one entry per family)
   original/             fonts made for Longitude (built from tools/fonts/)
   <family>/             bundled fonts, subset to Latin
-  ui/                   the app's own UI fonts (Manrope, Syne, Space Mono)
+  ui/                   the app's own UI fonts (Manrope, Syne)
   LICENSES/<family>.txt license texts
 tools/fonts/
   build_original.py     builds the four original fonts
@@ -61,8 +61,8 @@ The font picker shows these groups, in this order.
 | Inter | Clean | OFL-1.1 | Rasmus Andersson | `inter/` (variable 100-900, optical size, upright and italic) |
 | Manrope | Clean | OFL-1.1 | Mikhail Sharanda | `ui/manrope.woff2` (variable 200-800, shared with the UI) |
 
-UI fonts (not in the picker except where listed above): Manrope, Syne and
-Space Mono (Colophon Foundry, OFL-1.1), in `web/fonts/ui/`.
+UI fonts (not in the picker except where listed above): Manrope and
+Syne, in `web/fonts/ui/`.
 
 Impact and Arial Black are not shipped. Longitude measures whether they are
 installed and lists them only when they are. A project that uses Impact on a

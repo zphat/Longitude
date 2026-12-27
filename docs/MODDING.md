@@ -266,10 +266,10 @@ The four example mods show one extension point each:
 
 | Mod | Shows |
 | --- | --- |
-| `meme-classic` | A command that adds layers as one undo step, and an inspector section for text. |
+| `meme-classic` | Commands that add and restyle layers as one undo step. |
 | `sticker-shapes` | Shapes with `path` and `outline`, custom icons, an insert command per shape. |
 | `deep-fry` | A pixel filter, a command that adds it, an inspector section with sliders kept in sync with undo. |
-| `starter-layouts` | Whole compositions built in one `store.transaction`. |
+| `starter-layouts` | Three layouts for the Layouts drawer and Home, with `api.layouts.register`. |
 
 ---
 
@@ -302,6 +302,7 @@ loader disposes everything when the mod stops.
 | `shapes` | `register(def)`, `get(id)`, `list()`, plus `polygonPath(points, radii)`, `polygonOutline(points, radii)`, `params(layer, def?)` |
 | `filters` | `register(def)`, `get(id)`, `list()`, `defaults(idOrDef)` |
 | `presets` | `register(def)`, `get(id)`, `list()`, `groups()` |
+| `layouts` | `register(def)`, `get(id)`, `list()` |
 | `fonts` | `register(def)`, `get(family)`, `list()`, `load(family, weight, style) -> Promise<bool>`, `stack(family)`, `on(type, fn) -> off` (`"load"`, `"change"`) |
 | `themes` | `register(def)`, `list()`, `current()`, `apply(id)` |
 | `bg` | `providers.register(def)`, `providers.get(id)`, `providers.list()`, `config`, `masks`, `loadMasks()`, `defaultProvider`, `removeLayerBackground(layerId, opts)`, `removeFromImage(source, opts)`, `restoreLayer(layerId)` |
@@ -551,6 +552,29 @@ api.presets.register({
 Sides are 16 to 8000 px. Guide kinds: `badge`, `safe`, `bar`, `zone` (rects:
 `x, y, w, h`, fractions of the canvas) and `circle` (`cx, cy, r`, r as a
 fraction of the width). Each guide can carry a `label` and a `note`.
+
+### Layouts
+
+A ready-made design for the Layouts drawer and Home.
+
+```js
+api.layouts.register({
+  id: "my-mod.quote",
+  label: "Quote",
+  width: 1280,                      // the canvas the numbers below are for
+  height: 720,
+  background: { kind: "color", color: "#f4efe4" },
+  layers: () => [                   // bottom first
+    { type: "image", slot: "person", name: "Speaker", x: 990, y: 390, w: 520, h: 660 },
+    { type: "text", name: "Quote", text: "They told me not to ask", x: 430, y: 370, size: 104 },
+  ],
+});
+```
+
+A layer with `slot` is an empty place for a photo: `"photo"` fills its box,
+`"person"` stands on its bottom edge and takes cutouts first. Empty places are
+left out of exports. For other canvas shapes the layers are arranged again, so
+one description is enough. `starter-layouts` is a complete example.
 
 ### Fonts
 

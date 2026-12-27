@@ -9,7 +9,7 @@ subscription, no stock library, nothing uploaded.
 **Website:** <https://longitude.pictures> ·
 **Try it in your browser:** <https://longitude.pictures/app/> (nothing to install)
 
-![The Longitude editor with a YouTube thumbnail: stroked headline, sticker burst, cutout with an outline, highlight circle and a bent arrow](docs/images/editor.webp)
+![The Longitude editor: a YouTube thumbnail on the canvas, the tools on the left, the text controls and the layers on the right](docs/images/editor.webp)
 
 Longitude is the sibling of [Latitude](https://github.com/zphat/Latitude)
 (screen recorder) and [Sundial](https://github.com/zphat/Sundial) (planner)
@@ -64,31 +64,42 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
 
 ## What it does
 
+- **Layouts to start from.** Big reaction, versus, before and after, top list,
+  podcast cover and more (`L`). Click a gray place to add your photo, change
+  the words, done. Switching layouts keeps your photos and words.
 - **Your own media.** Drop images anywhere, paste with Ctrl V, or press `I`.
   PNG, JPEG, WebP, GIF, AVIF, BMP and SVG. Fonts you drop in (TTF, OTF, WOFF,
   WOFF2) are added to the font picker and travel inside your project files.
 - **Layers.** Move, resize, rotate, flip, reorder, lock, hide, rename,
   duplicate. Image sides crop, image corners scale. Shift-click or drag a box
-  to select several and align or distribute them.
+  to select several and align, distribute or group them (Ctrl G).
 - **Snap guides.** Layers pull to the canvas center, its edges and every other
   layer's edges and center. When something is centered you get a full-length
   lime line and a "Center" label. Hold Ctrl to move freely.
 - **Text that reads at thumbnail size.** Live font previews, size, color or
   gradient, stroke and stroke color, a second outline, shadow, glow, a
-  background pill, letter spacing and line height. Edit the text right on the
-  canvas.
+  background pill, curve, letter spacing and line height. Edit the text right
+  on the canvas. Ready-made text looks (Shift T), and Copy style / Paste style
+  to match one layer to another.
 - **Draw.** Highlight circle (`C`), arrows you can bend (`A`), rectangles and
   shapes, and a pressure-aware pen (`P`). Draw a rough circle, line, arrow or
   box with the pen and hold still for half a second: it becomes a clean one.
 - **Background removal on your computer.** One click on an image. Then refine
   the edge with an erase/restore brush (`E`), or click away a flat color with
-  the magic eraser (`M`). Add a sticker outline to the cutout.
+  the magic eraser (`M`). Add a sticker outline to the cutout, or put words
+  behind the person in one click.
+- **Elements and My kit.** Shapes, bursts, fades, badges and emoji (`S`). Keep
+  your logos, text looks and colors in My kit and use them in any design.
 - **Export and compression.** PNG, JPG or WebP at 0.5x to 3x, a quality
   slider, "fit under 2 MB" for YouTube, and a 256-color PNG option that
   shrinks flat graphics a lot. Copy to the clipboard or download.
-- **Preview in the feed.** See your design at real size in a mock YouTube home
+- **Preview and check.** See your design at real size in a mock YouTube home
   grid, search results, up-next column and phone, or a Spotify library, in
-  dark and light.
+  dark and light. The check points out words that are too small, hard to read,
+  cut off or under the duration badge, and fixes them for you.
+- **Versions and sizes.** Try a version B next to A and compare them side by
+  side in the feed. Make another size turns a thumbnail into a Short or a
+  cover, with everything arranged again to fit.
 - **Quick tools.** Compress a batch of images, remove one background, or
   resize and convert, without opening a design.
 - **Presets.** YouTube thumbnail, Shorts, channel banner (with its safe
@@ -106,7 +117,7 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
   settings and background removal load the first time you use them. Works
   offline once it has opened.
 
-![The home screen: recent designs, size presets drawn to scale, a drop zone and quick tools](docs/images/home.webp)
+![The home screen: recent designs, ready-made layouts for each size, a drop zone and quick tools](docs/images/home.webp)
 
 ## Shortcuts
 
@@ -114,11 +125,14 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
 | --- | --- |
 | `V` `H` `T` `R` `O` `C` `A` `P` | Select, hand, text, rectangle, ellipse, highlight circle, arrow, pen |
 | Space (hold) | Pan |
+| `L` / `S` / Shift T | Layouts / elements / text looks |
 | `I` | Add an image |
 | `E` / `M` | Refine a cutout / magic eraser |
 | Ctrl K or `/` | Command palette |
 | Ctrl Z / Ctrl Shift Z | Undo / redo |
 | Ctrl D, Delete | Duplicate, delete |
+| Ctrl G / Ctrl Shift G | Group / ungroup |
+| Ctrl Alt C / Ctrl Alt V | Copy style / paste style |
 | Shift C | Center the selection on the canvas |
 | Arrow keys (Shift for 10 px) | Nudge |
 | Ctrl ] / Ctrl [ | Bring forward / send backward |

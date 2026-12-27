@@ -281,7 +281,7 @@ export async function useLayout(ctx, id) {
   const order = next.layers.filter(isEmptySlot);
   // A cutout goes to a person's place first, a photo to a photo's.
   for (const img of own) {
-    const want = img.mask ? "person" : "photo";
+    const want = img.mask || img.slot === "person" ? "person" : "photo";
     const at = Math.max(0, order.findIndex((s) => s.slot === want));
     const s = order.splice(at, 1)[0];
     if (!s) break;

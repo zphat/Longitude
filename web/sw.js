@@ -54,6 +54,7 @@ const PRECACHE = [
   "js/app/context.js",
   "js/app/desktop.js",
   "js/core/assets.js",
+  "js/core/color.js",
   "js/core/effects.js",
   "js/core/filters.js",
   "js/core/fonts.js",

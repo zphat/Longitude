@@ -9,10 +9,12 @@
 import { h, isTyping, isMac, fieldOwnsCombo } from "./dom.js";
 import { keysLabel, normalizeEvent, normalizeKeys } from "../app/context.js";
 import { kbdNodes } from "./menus.js";
-import { GROUP_ORDER } from "./palette.js";
 
 // Commands that make sense while Home covers the canvas.
 const HOME_OK = /^(file\.new|file\.open|view\.palette|view\.theme|app\.|help\.|tools\.)/;
+
+// Groups in the order the shortcut sheet and the palette list them.
+export const GROUP_ORDER = ["Recent", "File", "Edit", "Insert", "Tools", "Layer", "Arrange", "Align", "Text", "Image", "Canvas", "View", "Export", "Mods", "App", "Help", "New design", "Layers", "Themes"];
 
 export function allowedOnHome(cmd) {
   return !!cmd && (cmd.home === true || HOME_OK.test(cmd.id));

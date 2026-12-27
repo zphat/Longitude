@@ -22,6 +22,7 @@ import {
 } from "../features/compress.js";
 import { openSheet, createCompare, ensureIcons, switchRow } from "./quicktools.js";
 import { keysLabel } from "../app/context.js";
+import { emptySlots } from "../editor/slots.js";
 
 export { copyDesign, registerExportCommands } from "./ondemand.js";
 
@@ -168,8 +169,9 @@ function joinOr(list) {
 
 // What to tell the user about this export. kind "warn" needs attention,
 // "info" explains. Never blocks.
-export function exportWarnings({ preset = null, settings, dims, result = null, transparent = false }) {
+export function exportWarnings({ preset = null, settings, dims, result = null, transparent = false, empty = 0 }) {
   const out = [];
+  if (empty > 0) out.push({ kind: "warn", text: empty === 1 ? "One photo place is still empty. It is left out." : `${empty} photo places are still empty. They are left out.` });
   const label = preset?.label || "";
   const lim = platformLimits(preset);
   // A file "Fit under" shrank is checked at the size it really has.
@@ -528,7 +530,7 @@ export function openExportDialog(ctx, opts = {}) {
       meter.classList.toggle("bad", !ok);
       meterFill.style.width = `${Math.max(2, Math.min(100, (show.bytes / limit) * 100)).toFixed(1)}%`;
     }
-    const warnings = exportWarnings({ preset, settings: s, dims, result: fresh ? result : null, transparent: transparent() });
+    const warnings = exportWarnings({ preset, settings: s, dims, result: fresh ? result : null, transparent: transparent(), empty: emptySlots(doc).length });
     if (error) warnings.unshift({ kind: "error", text: error });
     // Rebuilt only when the text changes, so the list does not flash while
     // the size is being measured.

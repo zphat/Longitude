@@ -147,27 +147,20 @@ Deno.test("deep-fry: command fries selected images once; remove and the section 
   assert.equal(ctx.filters.get("deep-fry"), null);
 });
 
-Deno.test("starter-layouts: each layout is one undo step, panels below, text selected", async () => {
+Deno.test("starter-layouts: registers layouts that build in every shape, and takes them away", async () => {
+  const { layoutDoc, layouts } = await import("../web/js/library/layouts.js");
   const { ctx, stop } = start(starterLayouts);
-  const [photo] = ctx.store.add({ type: "image", natW: 10, natH: 10, name: "My photo" });
-  const cases = [
-    ["starter-layouts.face-text", "Face and big text layout", "Big text"],
-    ["starter-layouts.versus", "Versus layout", "Left label"],
-    ["starter-layouts.before-after", "Before and after layout", "Before label"],
-  ];
-  for (const [id, label, focus] of cases) {
-    const before = ctx.store.layers().length;
-    await ctx.commands.run(id);
-    assert.equal(ctx.store.historyLabels().undo, label);
-    const layers = ctx.store.layers();
-    assert.ok(layers.length > before + 3, `${id} adds a composition`);
-    assert.equal(ctx.store.selected().length, 1);
-    assert.equal(ctx.store.selected()[0].name, focus);
-    assert.ok(ctx.store.index(photo) > 0, "panels go under the photo");
-    assert.ok(layers.every((l) => ["shape", "text", "image"].includes(l.type)));
-    ctx.store.undo();
-    assert.equal(ctx.store.layers().length, before);
+  const ids = starterLayouts.LAYOUTS.map((l) => `starter-layouts.${l.id}`);
+  assert.equal(ids.length, 3);
+  for (const id of ids) {
+    assert.ok(ctx.layouts.get(id), id);
+    for (const [w, h] of [[1280, 720], [1080, 1920], [3000, 3000]]) {
+      const doc = await layoutDoc(id, w, h, null);
+      assert.equal(doc.width, w);
+      assert.ok(doc.layers.length >= 3);
+      assert.ok(doc.layers.some((l) => l.slot), `${id} has a photo place`);
+    }
   }
   stop();
-  assert.equal(ctx.commands.get("starter-layouts.versus"), null);
+  for (const id of ids) assert.equal(layouts.get(id), null);
 });

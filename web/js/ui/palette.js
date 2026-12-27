@@ -1,6 +1,7 @@
 // Command palette (Ctrl K or /): fuzzy search over every command, plus layers,
 // presets and themes. Recent commands first when the query is empty.
 
+import { GROUP_ORDER } from "./keyboard.js";
 import { h, clear } from "./dom.js";
 import { icon } from "./icons.js";
 import { kbdNodes } from "./menus.js";
@@ -133,7 +134,6 @@ export function highlightRuns(text, indices) {
   return runs;
 }
 
-export const GROUP_ORDER = ["Recent", "File", "Edit", "Insert", "Tools", "Layer", "Arrange", "Align", "Text", "Image", "Canvas", "View", "Export", "Mods", "App", "Help", "New design", "Layers", "Themes"];
 
 function groupRank(g) {
   const i = GROUP_ORDER.indexOf(g);

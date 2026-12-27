@@ -2,7 +2,7 @@
 
 import { createCommands, createRegistry } from "../web/js/app/context.js";
 import { createThemes } from "../web/js/ui/theme.js";
-import { createPresets } from "../web/js/features/presets.js";
+import { createPresets, layouts } from "../web/js/features/presets.js";
 import { Store } from "../web/js/core/store.js";
 import { createDoc } from "../web/js/core/model.js";
 
@@ -69,6 +69,7 @@ export function makeCtx({ prefs = {} } = {}) {
   ctx.commands = createCommands(ctx);
   ctx.themes = createThemes(ctx);
   ctx.presets = createPresets([]);
+  ctx.layouts = layouts;
   ctx.fonts = fakeFonts();
   ctx.store = new Store(createDoc());
   const flashed = [];

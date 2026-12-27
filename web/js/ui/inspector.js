@@ -13,8 +13,8 @@
 import { h, svg, disposer } from "./dom.js";
 import { slider, number, toggle, segmented, select, button, iconButton, swatch, field, section } from "./controls.js";
 import { icon, hasIcon, registerIcons } from "./icons.js";
-import { openColorPicker, bindColorPicker, normalizeHex } from "./colorpicker.js";
-import { openFontPicker, bindFontPicker } from "./fontpicker.js";
+import { normalizeHex } from "../core/color.js";
+import { openColorPicker, openFontPicker } from "./ondemand.js";
 import { BLEND_MODES, createLayer, deepEqual } from "../core/model.js";
 import { shapePreviewPath, shapeParams } from "../core/shapes.js";
 import { aabb, unionBox, arrowPoints, refitArrow } from "../core/geometry.js";
@@ -2402,8 +2402,6 @@ function scrollHost(el) {
 export function mountInspector(el, ctx) {
   ensureIcons();
   trackBgJobs(ctx);
-  bindColorPicker(ctx);
-  bindFontPicker(ctx);
   ctx.ui = ctx.ui || {};
   ctx.ui.openColorPicker = (anchor, opts = {}) => openColorPicker(anchor, { ctx, ...opts });
   ctx.ui.openFontPicker = (anchor, opts = {}) => openFontPicker(anchor, { ctx, ...opts });

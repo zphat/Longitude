@@ -43,6 +43,39 @@ export const loadLibrary = once(() => Promise.all([import("./library.js"), loadC
 // Cards with the layouts drawn on them, for Home.
 export const loadLayoutCards = once(() => Promise.all([import("./layoutcards.js"), libraryCss()]).then(([m]) => m));
 
+// The palette and the color and font pickers: fetched in the first idle moment
+// after start (idleLoad), so they open at once without slowing the first
+// screen. The pickers give back a handle; in the rare click before they are
+// here it is an empty one, and the picker still opens.
+const loadPalette = once(() => import("./palette.js"));
+const pickers = { color: null, font: null };
+const loadPickers = once(() =>
+  Promise.all([import("./colorpicker.js"), import("./fontpicker.js")]).then(([color, font]) => Object.assign(pickers, { color, font })),
+);
+const NOT_YET = Object.freeze({ el: null, closed: true, close() {}, set() {} });
+
+function pick(which, name, anchor, opts) {
+  if (pickers[which]) return pickers[which][name](anchor, opts);
+  loadPickers().then((m) => m[which][name](anchor, opts), (err) => cannotOpen(opts?.ctx, "The picker", err));
+  return NOT_YET;
+}
+export const openColorPicker = (anchor, opts) => pick("color", "openColorPicker", anchor, opts);
+export const openFontPicker = (anchor, opts) => pick("font", "openFontPicker", anchor, opts);
+
+export function installPalette(ctx) {
+  let palette = null;
+  const get = () => loadPalette().then((m) => (palette ||= m.createPalette(ctx)));
+  ctx.ui.openPalette = (q) => (palette ? palette.open(q) : get().then((p) => p.open(q), (err) => cannotOpen(ctx, "Search", err)));
+  ctx.ui.closePalette = () => palette?.close();
+}
+
+export function idleLoad(idle = globalThis.requestIdleCallback || ((fn) => setTimeout(fn, 400))) {
+  idle(() => {
+    loadPalette().catch(() => {});
+    loadPickers().catch(() => {});
+  });
+}
+
 function cannotOpen(ctx, what, err) {
   console.error(`${what} could not load.`, err);
   ctx?.ui?.toast?.(`${what} could not open. Reload Longitude and try again.`, { kind: "error" });
@@ -226,6 +259,9 @@ export const ON_DEMAND = [
   "../features/bgremove/engine.js",
   "../features/bgremove/pipeline.js",
   "../features/bgremove/runner.js",
+  "./palette.js",
+  "./colorpicker.js",
+  "./fontpicker.js",
   "./library.js",
   "./layoutcards.js",
   "../features/compose.js",

@@ -55,7 +55,7 @@ jobs:
             echo "::error::Symbolic link found in site/ or web/ (above). Replace it with the file itself."
             exit 1
           fi
-          for f in index.html assets/og.png assets/favicon.svg app/index.html app/sw.js app/js/main.js app/fonts/ui/syne.woff2 app/fonts/ui/manrope.woff2 app/fonts/ui/spacemono-400.woff2; do
+          for f in index.html assets/og.png assets/favicon.svg app/index.html app/sw.js app/js/main.js app/fonts/ui/syne.woff2 app/fonts/ui/manrope.woff2; do
             test -f "_site/$f" || { echo "::error::_site/$f is missing"; exit 1; }
           done
           # A root-absolute URL would break under /Longitude/ (or on the custom domain later).

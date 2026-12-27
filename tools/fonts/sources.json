@@ -2,9 +2,7 @@
   "repo": "https://raw.githubusercontent.com/google/fonts/main",
   "ui": [
     { "dir": "ofl/manrope", "src": "Manrope[wght].ttf", "out": "ui/manrope.woff2" },
-    { "dir": "ofl/syne", "src": "Syne[wght].ttf", "out": "ui/syne.woff2" },
-    { "dir": "ofl/spacemono", "src": "SpaceMono-Regular.ttf", "out": "ui/spacemono-400.woff2" },
-    { "dir": "ofl/spacemono", "src": "SpaceMono-Bold.ttf", "out": "ui/spacemono-700.woff2" }
+    { "dir": "ofl/syne", "src": "Syne[wght].ttf", "out": "ui/syne.woff2" }
   ],
   "families": [
     { "slug": "anton", "dir": "ofl/anton", "license": "OFL.txt", "files": [
@@ -79,7 +77,6 @@
       { "src": "Inter[opsz,wght].ttf", "out": "inter/Inter-Variable.woff2" },
       { "src": "Inter-Italic[opsz,wght].ttf", "out": "inter/Inter-Italic-Variable.woff2" }
     ] },
-    { "slug": "manrope", "dir": "ofl/manrope", "license": "OFL.txt", "files": [] },
-    { "slug": "spacemono", "dir": "ofl/spacemono", "license": "OFL.txt", "files": [] }
+    { "slug": "manrope", "dir": "ofl/manrope", "license": "OFL.txt", "files": [] }
   ]
 }

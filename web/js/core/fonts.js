@@ -30,7 +30,7 @@ const GENERIC = new Set([
   "ui-serif", "ui-sans-serif", "ui-monospace", "ui-rounded",
 ]);
 // UI fonts: a user file with one of these names would restyle the app itself.
-const RESERVED = new Set(["manrope", "syne", "space mono"]);
+const RESERVED = new Set(["manrope", "syne"]);
 const PROBE_TEXT = "WAIT WHAT mmmmmmmmmmlli 0123456789 @#&";
 const MIME = { ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
 

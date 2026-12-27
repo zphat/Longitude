@@ -39,7 +39,6 @@ these fonts have a Reserved Font Name, which a modified copy could not use.
 | Rubik | Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik) | `ofl/rubik` | subset |
 | Rubik Glitch | Copyright 2020 The Rubik Filtered Project Authors (https://github.com/NaN-xyz/Rubik-Filtered) | `ofl/rubikglitch` | subset |
 | Russo One | Copyright (c) 2011-2012, Jovanny Lemonad, with Reserved Font Name "Russo" | `ofl/russoone` | unmodified |
-| Space Mono | Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono) | `ofl/spacemono` | subset (UI font) |
 | Syne | Copyright 2017 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface) | `ofl/syne` | subset (also the UI font) |
 | Unbounded | Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded) | `ofl/unbounded` | subset |
 

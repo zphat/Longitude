@@ -8,7 +8,7 @@ import { icon } from "./icons.js";
 import { iconButton } from "./controls.js";
 import { renderLayerThumb } from "../core/render.js";
 import { fontString, displayText } from "../core/textlayout.js";
-import { parseHex } from "./colorpicker.js";
+import { parseHex } from "../core/color.js";
 import { ensureIcons } from "./inspector.js";
 
 const THUMB_W = 34;

@@ -97,13 +97,17 @@ export function createEditor(ctx, { host } = {}) {
     const btn = h("button", { type: "button", class: "btn ghost ed-hint-btn" }, h("span", null, "Choose images"));
     btn.addEventListener("click", () => importer.pick());
     btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    const more = h("button", { type: "button", class: "btn ghost ed-hint-btn" }, h("span", null, "Browse layouts"));
+    more.addEventListener("click", () => ctx.commands.run("library.layouts"));
+    more.addEventListener("pointerdown", (e) => e.stopPropagation());
     const el = h(
       "div",
       { class: "ed-hint", "aria-hidden": "true" },
       h("div", { class: "ed-hint-mark" }, svg("svg", { viewBox: "0 0 24 24", class: "i lg" }, svg("path", { d: "M16 5h6M19 2v6M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" }), svg("path", { d: "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" }), svg("circle", { cx: "9", cy: "9", r: "2" }))),
       h("p", { class: "ed-hint-text" }, "Drop images, paste with ", h("span", { class: "ed-hint-keys" }, kbd("Mod+V")), ", or press ", h("span", { class: "ed-hint-keys" }, h("kbd", null, "T")), " for text"),
-      btn,
+      h("div", { class: "ed-hint-actions" }, btn, more),
     );
+
     return { el, btn };
   }
 

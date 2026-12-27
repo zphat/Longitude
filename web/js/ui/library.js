@@ -405,8 +405,10 @@ function mount(ctx) {
   });
   ctx.on("kit", refresh);
   // On a narrow window the drawer lies over the canvas, so using the canvas closes it.
-  document.getElementById("stage").addEventListener("pointerdown", () => {
-    if (matchMedia("(max-width: 1099px)").matches) hide();
+  const over = () => matchMedia("(max-width: 1099px)").matches;
+  document.getElementById("stage").addEventListener("pointerdown", () => over() && hide());
+  body.addEventListener("click", (e) => {
+    if (over() && e.target.closest(".lay-card, .lib-tile, .lib-look, .lib-shape, .lib-badge, .lib-emoji button")) hide();
   });
   el.inert = true;
   return { open, hide, get tab() { return tab; } };
