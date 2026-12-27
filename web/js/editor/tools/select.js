@@ -126,7 +126,9 @@ export function createSelectTool(core) {
 
   function beginMove(ev) {
     const sel = store.selected();
-    let ids = sel.filter((l) => !l.locked && !l.hidden).map((l) => l.id);
+    // A group's hidden layers come along, so it is whole when they show again.
+    const groups = new Set(sel.filter((l) => l.group && !l.locked && !l.hidden).map((l) => l.group));
+    let ids = sel.filter((l) => !l.locked && (!l.hidden || groups.has(l.group))).map((l) => l.id);
     if (!ids.length) {
       core.flashStatus(sel.some((l) => l.locked) ? LOCKED : HIDDEN);
       g = { kind: "none" };
@@ -141,7 +143,7 @@ export function createSelectTool(core) {
       ids,
       starts: new Map(layers0.map((l) => [l.id, { x: l.x, y: l.y }])),
       startDoc: g.startDoc,
-      box0: unionBox(layers0.map(visualBox)),
+      box0: unionBox(layers0.filter((l) => !l.hidden).map(visualBox)),
       T: core.targets(ids),
     };
     setGesture("move");

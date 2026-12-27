@@ -2398,7 +2398,8 @@ export function mountInspector(el, ctx) {
   let building = false;
   let again = false;
 
-  const sigOf = () => (ctx.store.selection.length ? ctx.store.selection.join(",") : "canvas");
+  // An empty photo place has other controls than the same layer with a photo.
+  const sigOf = () => ctx.store.selected().map((l) => l.id + (l.type === "image" && !l.asset ? ":empty" : "")).join(",") || "canvas";
 
   function build() {
     building = true;

@@ -404,7 +404,7 @@ export function mountLayers(el, ctx) {
     if (!drag || e.pointerId !== drag.pointerId) return;
     const dr = drag;
     if (!dr.active && dr.wasSelected && store.selection.length > 1) {
-      store.select([dr.id]);
+      store.select([dr.id], { deep: true });
       anchorId = dr.id;
     } else if (!dr.active && dr.wasSelected) {
       anchorId = dr.id;
@@ -527,9 +527,9 @@ export function mountLayers(el, ctx) {
       e.stopPropagation();
       const i = ids.indexOf(cur);
       const next = ids[Math.max(0, Math.min(ids.length - 1, i < 0 ? 0 : i + (e.key === "ArrowDown" ? 1 : -1)))];
-      if (e.shiftKey && anchorId) store.select(rangeIds(ids, anchorId, next));
+      if (e.shiftKey && anchorId) store.select(rangeIds(ids, anchorId, next), { deep: true });
       else {
-        store.select([next]);
+        store.select([next], { deep: true });
         anchorId = next;
       }
       rows.get(next)?.el.scrollIntoView({ block: "nearest" });

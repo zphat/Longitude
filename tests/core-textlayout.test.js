@@ -164,3 +164,16 @@ Deno.test("font readiness is tracked per face, not per size (a resize drag)", ()
     else globalThis.document = before;
   }
 });
+
+Deno.test("curved text with a fixed width keeps that width while it changes", () => {
+  const store = new Store(createDoc());
+  installTextNormalizer(store);
+  const [id] = store.add(createLayer("text", { text: "One two three four five six", size: 60, wrap: "fixed", w: 500 }));
+  const lines = layoutText(store.get(id)).lines.length;
+  for (const curve of [60, -70, 100, 20, 0]) {
+    store.patch(id, { curve });
+    for (const color of ["#111111", "#222222", "#333333"]) store.patch(id, { color });
+    assert.equal(store.get(id).w, 500, `curve ${curve}`);
+    assert.equal(layoutText(store.get(id)).lines.length, lines, `curve ${curve}`);
+  }
+});

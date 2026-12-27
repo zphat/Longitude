@@ -66,7 +66,7 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
 
 - **Layouts to start from.** Big reaction, versus, before and after, top list,
   podcast cover and more (`L`). Click a gray place to add your photo, change
-  the words, done. Switching layouts keeps your photos and words.
+  the words, done. Switch layouts and your photos move along.
 - **Your own media.** Drop images anywhere, paste with Ctrl V, or press `I`.
   PNG, JPEG, WebP, GIF, AVIF, BMP and SVG. Fonts you drop in (TTF, OTF, WOFF,
   WOFF2) are added to the font picker and travel inside your project files.

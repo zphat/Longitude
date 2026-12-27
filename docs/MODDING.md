@@ -459,7 +459,7 @@ keys. Pick keys that are free: check Settings > Shortcuts first.
 
 ```js
 api.tools.register({
-  id: "hello-stamp", label: "Stamp", icon: "dot", key: "S", cursor: "crosshair",
+  id: "hello-stamp", label: "Stamp", icon: "dot", key: "B", cursor: "crosshair",
   activate(t) {}, deactivate(t) {},
   pointerDown(e, t) {}, pointerMove(e, t) {}, pointerUp(e, t) {},
   keyDown(e, t) { return false; },   // true when handled
@@ -470,6 +470,8 @@ api.tools.register({
 Tool callbacks receive the editor's tool helper `t`: `{ ctx, editor, store,
 toDoc(e), toScreen(pt), zoom, overlay, requestRender(), setCursor(css),
 snapPoint(pt, { exclude }), clearGuides(), pick(e), setStatus(text) }`.
+`key` is only the letter shown beside the tool's name; to make a key pick the
+tool, register a command with `keys` that calls `api.editor.setTool`.
 Prefer the `api` you got in `activate`. After a creation tool finishes one
 object, switch back with `api.editor.setTool("select")`. Tools must refuse to
 move locked layers.
@@ -513,7 +515,8 @@ api.shapes.register({
 (`x` from `-w/2` to `w/2`). `outline` returns the same outline as points; hit
 testing and the shape picker use it, so always provide it. `params` become
 sliders in the inspector and their values arrive in `params`. The built-in
-ids are `rect`, `ellipse`, `triangle`, `star`, `burst`, `bubble`.
+ids are `rect`, `ellipse`, `triangle`, `star`, `burst`, `bubble`, `rays`,
+`speed`.
 
 ### Filters
 
@@ -566,7 +569,8 @@ api.layouts.register({
   background: { kind: "color", color: "#f4efe4" },
   layers: () => [                   // bottom first
     { type: "image", slot: "person", name: "Speaker", x: 990, y: 390, w: 520, h: 660 },
-    { type: "text", name: "Quote", text: "They told me not to ask", x: 430, y: 370, size: 104 },
+    { type: "text", name: "Quote", text: "They told me\nnot to ask", x: 430, y: 370, size: 104,
+      font: "Archivo Black", color: "#171513", align: "left" },
   ],
 });
 ```

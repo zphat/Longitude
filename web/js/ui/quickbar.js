@@ -134,6 +134,7 @@ export function mountQuickbar(stageEl, ctx) {
 
   let panel = null;
   let sig = null;
+  const sigOf = (layers) => layers.map((l) => l.id + (l.group || "") + (l.type === "image" && !l.asset ? ":empty" : "")).join(",");
   let layout = null; // layoutOf() the bar was built for
   let shown = false;
   let side = "above";
@@ -246,7 +247,15 @@ export function mountQuickbar(stageEl, ctx) {
       const stroke = (tip, undo) =>
         p.swatchButton({ get: (l) => (l.stroke.on ? l.stroke.color : null), initial: (l) => l.stroke.color, set: (v) => ({ stroke: { on: true, color: v } }), tip, undo, placement: pickSide });
       const fill = (tip) =>
-        p.swatchButton({ get: (l) => (l.fill.on ? l.fill.color : null), initial: (l) => l.fill.color, set: (v) => ({ fill: { on: true, color: v } }), tip, undo: "Fill color", placement: pickSide });
+        p.swatchButton({
+          // A gradient covers the fill, so its first color is the one to change.
+          get: (l) => (!l.fill.on ? null : l.gradient.on ? l.gradient.from : l.fill.color),
+          initial: (l) => l.fill.color,
+          set: (v, l) => (l.fill.on && l.gradient.on ? { gradient: { from: v } } : { fill: { on: true, color: v } }),
+          tip,
+          undo: "Fill color",
+          placement: pickSide,
+        });
       const width = p.num("", {
         icon: "ins-width",
         tip: "Line width",
@@ -276,7 +285,7 @@ export function mountQuickbar(stageEl, ctx) {
     inner.replaceChildren(...parts);
     bar.dataset.kind = kind;
     panel = p;
-    sig = layers.map((l) => l.id + (l.group || "")).join(",");
+    sig = sigOf(layers);
     layout = layoutOf(layers);
   }
 
@@ -350,7 +359,7 @@ export function mountQuickbar(stageEl, ctx) {
       return;
     }
     const layers = store.selected();
-    const s = layers.map((l) => l.id + (l.group || "")).join(",");
+    const s = sigOf(layers);
     // A layout change (a fill added to a ring) waits until no popover or
     // field in the bar is in use, so a color drag is never cut short.
     if (s !== sig || !panel || (layoutOf(layers) !== layout && !interacting())) build(layers);

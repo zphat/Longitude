@@ -156,6 +156,11 @@ function margins(layer, out = { content: 0, effects: 0 }) {
   switch (layer.type) {
     case "text":
       content = layer.size * (layer.italic ? 0.45 : 0.3);
+      if (layer.curve) {
+        // The band behind bent words, and words bent wider than a fixed box.
+        const L = layoutText(layer);
+        content += (layer.bg?.on ? L.ascent + L.descent : 0) + Math.max(0, L.contentWidth / 2 + L.pad.x - L.width / 2);
+      }
       break;
     case "image":
       content = layer.outline?.on ? layer.outline.width + 1 : 0;

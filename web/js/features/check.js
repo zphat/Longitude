@@ -69,16 +69,85 @@ export function moveInto(a, b) {
   return { x: Math.max(0, b.l - a.l) + Math.min(0, b.r - a.r), y: Math.max(0, b.t - a.t) + Math.min(0, b.b - a.b) };
 }
 
-// The edit that brings a layer's words (box) inside a target box: moved, and
-// made smaller when they are too big for it.
-export function bringInto(box, target) {
+// A move is { k, cx, cy, x, y }: k times as big around (cx, cy), then shifted.
+const place = (b, m) => ({
+  l: m.cx + (b.l - m.cx) * m.k + m.x,
+  r: m.cx + (b.r - m.cx) * m.k + m.x,
+  t: m.cy + (b.t - m.cy) * m.k + m.y,
+  b: m.cy + (b.b - m.cy) * m.k + m.y,
+});
+const shift = (box, by) => by && { k: 1, cx: (box.l + box.r) / 2, cy: (box.t + box.b) / 2, ...by };
+
+// The same move as an edit of a layer.
+const patchFor = (m) => (l) => ({
+  x: m.cx + (l.x - m.cx) * m.k + m.x,
+  y: m.cy + (l.y - m.cy) * m.k + m.y,
+  ...(m.k < 0.995 ? { ...grow(l, m.k * 0.98), w: l.w * m.k * 0.98, h: l.h * m.k * 0.98 } : {}),
+});
+
+// The move that brings a box inside a target box, smaller when it is too big.
+function into(box, target) {
   const k = Math.min(1, (target.r - target.l) / Math.max(1, box.r - box.l), (target.b - target.t) / Math.max(1, box.b - box.t));
-  const cx = (box.l + box.r) / 2;
+  const m = { ...shift(box, { x: 0, y: 0 }), k };
+  return { ...m, ...(moveInto(place(box, m), target) || {}) };
+}
+export const bringInto = (box, target) => patchFor(into(box, target));
+
+const join = (list) => list.reduce((a, b) => ({ l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) }));
+
+// What moves as one: a text layer, or the whole group it is in. id -> unit.
+function wordUnits(doc, texts) {
+  const units = new Map();
+  for (const l of texts) {
+    const list = l.group ? doc.layers.filter((x) => x.group === l.group) : [l];
+    const same = l.group && units.get(texts.find((x) => x.group === l.group).id);
+    units.set(l.id, same || {
+      ids: list.map((x) => x.id),
+      group: !!l.group,
+      locked: list.some((x) => x.locked),
+      box: l.group ? join(list.filter((x) => !x.hidden).map(aabb)) : wordsBox(l),
+    });
+  }
+  return units;
+}
+
+// The fix for one unit, as { layers, patch }. When the move would put its words
+// on other words, those join in and all of them move as one block, so lines
+// keep their order. solve(box) gives the move; others: units with the same
+// problem, which are going to move too.
+function moveTogether(units, unit, solve, others = []) {
+  const all = [...new Set(units.values())];
+  const goals = new Map(others.filter((o) => !o.locked).map((o) => [o, solve(o.box)]));
+  const goal = (o) => (goals.get(o) ? place(o.box, goals.get(o)) : o.box);
+  const set = new Set([unit]);
+  let best = null;
+  for (;;) {
+    const list = [...set];
+    const m = solve(join(list.map((u) => u.box)));
+    // A group keeps its size: only plain text can be made smaller.
+    if (!m || list.some((u) => u.locked || (u.group && m.k < 0.995))) return best;
+    best = { layers: list.flatMap((u) => u.ids), patch: patchFor(m) };
+    const hit = all.find((o) => !set.has(o) && list.some((u) => overlap(place(u.box, m), goal(o)) > overlap(u.box, o.box) + 1));
+    if (!hit) return best;
+    set.add(hit);
+  }
+}
+
+// Bigger words (k times), pushed aside when they would cover other words.
+function growClear(l, k, units, doc) {
+  const unit = units.get(l.id);
+  const { box } = unit;
+  const w = (box.r - box.l) * k;
+  const hgt = (box.b - box.t) * k;
   const cy = (box.t + box.b) / 2;
-  const hw = ((box.r - box.l) / 2) * k;
-  const hh = ((box.b - box.t) / 2) * k;
-  const m = moveInto({ l: cx - hw, r: cx + hw, t: cy - hh, b: cy + hh }, target) || { x: 0, y: 0 };
-  return (l) => ({ x: l.x + m.x, y: l.y + m.y, ...(k < 0.995 ? grow(l, k * 0.98) : {}) });
+  const left = l.align === "left" ? box.l : l.align === "right" ? box.r - w : (box.l + box.r - w) / 2;
+  const grown = { l: left, r: left + w, t: cy - hgt / 2, b: cy + hgt / 2 };
+  const all = [...new Set(units.values())].filter((o) => o !== unit);
+  const covers = (b) => all.find((o) => overlap(b, o.box) > overlap(box, o.box) + 1);
+  const hit = covers(grown);
+  const m = hit && moveOff(grown, hit.box, doc);
+  const by = m && !covers(place(grown, shift(grown, m))) ? m : null;
+  return (x) => ({ ...grow(x, k), ...(by ? { x: x.x + by.x, y: x.y + by.y } : {}) });
 }
 
 const quote = (l) => {
@@ -93,7 +162,7 @@ const isWords = (l) => words(l).length > 0;
 
 // Everything that needs no pixels. preset: the design's size preset or null.
 // Returns [{ id, level: "fix" | "tip", title, text, layer, fix }], where fix is
-// { label, undo, patch(layer) }.
+// { label, undo, layers, patch(layer) } or null when there is no safe edit.
 export function checkLayout(doc, preset = null) {
   const out = [];
   const guides = preset?.guides || [];
@@ -102,7 +171,7 @@ export function checkLayout(doc, preset = null) {
   // Banners and pictures shown as circles have their own rules; the size
   // rule is for things seen small in a list.
   const listed = ratio > 0.5 && ratio < 2.2 && !guides.some((g) => g.kind === "circle" || g.label === "TV");
-  const badge = guides.find((g) => g.kind === "badge") || (Math.abs(ratio - 16 / 9) < 0.03 && !guides.length ? { x: 0.862, y: 0.86, w: 0.115, h: 0.088 } : null);
+  const badge = guides.find((g) => g.kind === "badge") || (Math.abs(ratio - 16 / 9) < 0.03 && !guides.length && (!preset || preset.custom || preset.group === "YouTube") ? { x: 0.862, y: 0.86, w: 0.115, h: 0.088 } : null);
   const zones = guides.filter((g) => g.kind === "zone");
   const safes = guides.filter((g) => g.kind === "safe");
   // The smallest safe area holds everywhere.
@@ -112,9 +181,26 @@ export function checkLayout(doc, preset = null) {
   const air = Math.min(doc.width, doc.height) * 0.03;
   const inner = { l: air, t: air, r: doc.width - air, b: doc.height - air };
 
+  const units = wordUnits(doc, texts);
+  const isCut = (box) => area(box) > 0 && (area(box) - overlap(box, page)) / area(box) > 0.05;
+  const onBadge = (box) => !!badge && overlap(box, boxOf(badge, doc)) > area(boxOf(badge, doc)) * 0.12;
+  const safeBox = safe ? boxOf(safe, doc) : null;
+  const inZone = (box) => {
+    if (!zones.length && !(safe && !(safe.w === 1 && safe.h === 1))) return false;
+    const covered = zones.length ? zones.reduce((n, z) => n + overlap(box, boxOf(z, doc)), 0) : area(box) - overlap(box, safeBox);
+    return covered > area(box) * 0.1;
+  };
+  const problem = (box) => (isCut(box) ? "cut" : onBadge(box) ? "badge" : inZone(box) ? "zone" : "");
+  const kinds = new Map(texts.map((l) => [l.id, problem(wordsBox(l))]));
+  const same = (kind) => texts.filter((l) => kinds.get(l.id) === kind).map((l) => units.get(l.id));
+  const fix = (l, kind, solve, label) => {
+    const f = moveTogether(units, units.get(l.id), solve, same(kind));
+    return f && { label, undo: "Move text", ...f };
+  };
+
   for (const l of texts) {
     const box = wordsBox(l);
-    const shift = (m) => (x) => ({ x: x.x + m.x, y: x.y + m.y });
+    const kind = kinds.get(l.id);
     const min = (READABLE * doc.width) / SEEN_AT;
     if (listed && l.size < min) {
       const k = Math.min(min / l.size, (doc.width * 0.94) / l.w, (doc.height * 0.94) / l.h);
@@ -124,29 +210,21 @@ export function checkLayout(doc, preset = null) {
         layer: l.id,
         title: `${quote(l)} is too small`,
         text: "Nobody can read it in a list or on a phone.",
-        fix: k > 1.04 ? { label: "Make it bigger", undo: "Bigger text", patch: (x) => grow(x, k) } : null,
+        fix: k > 1.04 && !l.locked && !l.group ? { label: "Make it bigger", undo: "Bigger text", layers: [l.id], patch: growClear(l, k, units, doc) } : null,
       });
     }
-    const off = area(box) - overlap(box, page);
-    if (area(box) && off / area(box) > 0.05) {
-      out.push({ id: "cut", level: "fix", layer: l.id, title: `${quote(l)} is cut off`, text: "Part of it is outside the picture.", fix: { label: "Bring it back in", undo: "Move text", patch: bringInto(box, inner) } });
+    if (kind === "cut") {
+      out.push({ id: "cut", level: "fix", layer: l.id, title: `${quote(l)} is cut off`, text: "Part of it is outside the picture.", fix: fix(l, kind, (b) => into(b, inner), "Bring it back in") });
       continue;
     }
-    if (badge) {
-      const b = boxOf(badge, doc);
-      if (overlap(box, b) > area(b) * 0.12) {
-        const m = moveOff(box, b, doc, doc.width * 0.012);
-        out.push({ id: "badge", level: "fix", layer: l.id, title: `The video length covers ${quote(l)}`, text: "YouTube puts it in the bottom right corner.", fix: m && { label: "Move it clear", undo: "Move text", patch: shift(m) } });
-        continue;
-      }
+    if (kind === "badge") {
+      const off = (b) => shift(b, moveOff(b, boxOf(badge, doc), doc, doc.width * 0.012));
+      out.push({ id: "badge", level: "fix", layer: l.id, title: `The video length covers ${quote(l)}`, text: "YouTube puts it in the bottom right corner.", fix: fix(l, kind, off, "Move it clear") });
+      continue;
     }
-    if (zones.length || (safe && !(safe.w === 1 && safe.h === 1))) {
-      const s = safe ? boxOf(safe, doc) : null;
-      const covered = zones.length ? zones.reduce((n, z) => n + overlap(box, boxOf(z, doc)), 0) : area(box) - overlap(box, s);
-      if (covered > area(box) * 0.1) {
-        out.push({ id: "zone", level: "fix", layer: l.id, title: `${quote(l)} is outside the safe zone`, text: zones.length ? "The app's own buttons and titles cover it." : "Phones or desktops cut it off.", fix: s && { label: "Move it in", undo: "Move text", patch: bringInto(box, s) } });
-        continue;
-      }
+    if (kind === "zone") {
+      out.push({ id: "zone", level: "fix", layer: l.id, title: `${quote(l)} is outside the safe zone`, text: zones.length ? "The app's own buttons and titles cover it." : "Phones or desktops cut it off.", fix: safeBox && fix(l, kind, (b) => into(b, safeBox), "Move it in") });
+      continue;
     }
     if (circle) {
       const cx = circle.cx * doc.width;
@@ -237,7 +315,7 @@ export function checkContrast(doc, data, w, h) {
         layer: l.id,
         title: `${quote(l)} blends into the background`,
         text: "An outline makes it stand out.",
-        fix: { label: "Add an outline", undo: "Outline", patch: (x) => ({ stroke: { on: true, color: edge, width: Math.max(2, Math.round(x.size * 0.07)) } }) },
+        fix: l.locked ? null : { label: "Add an outline", undo: "Outline", layers: [l.id], patch: (x) => ({ stroke: { on: true, color: edge, width: Math.max(2, Math.round(x.size * 0.07)) } }) },
       });
     }
   }
@@ -250,17 +328,19 @@ const ORDER = ["cut", "badge", "zone", "circle", "small", "contrast", "empty", "
 // or cut go where they show. Changes the doc's own layers (not in a store yet).
 export function settle(doc, preset) {
   for (const id of ["cut", "zone", "badge"]) {
-    for (const i of checkLayout(doc, preset)) {
-      const l = i.id === id && i.fix && doc.layers.find((x) => x.id === i.layer);
-      if (!l || l.group) continue;
-      const { stroke, stroke2, bg, ...rest } = i.fix.patch(l);
-      const k = rest.size ? rest.size / l.size : 1;
-      Object.assign(l, rest);
-      Object.assign(l.stroke, stroke);
-      Object.assign(l.stroke2, stroke2);
-      Object.assign(l.bg, bg);
-      if (k !== 1) l.h *= k;
-      if (k !== 1 && l.wrap !== "fixed") l.w *= k;
+    const done = new Set();
+    for (;;) {
+      const i = checkLayout(doc, preset).find((x) => x.id === id && x.fix && !done.has(x.layer));
+      if (!i) break;
+      done.add(i.layer);
+      for (const l of doc.layers) {
+        if (!i.fix.layers.includes(l.id)) continue;
+        const { stroke, stroke2, bg, ...rest } = i.fix.patch(l);
+        Object.assign(l, rest);
+        if (stroke) Object.assign(l.stroke, stroke);
+        if (stroke2) Object.assign(l.stroke2, stroke2);
+        if (bg) Object.assign(l.bg, bg);
+      }
     }
   }
   return doc;
@@ -294,8 +374,8 @@ export async function fixAll(ctx) {
       if (store.doc.id !== doc.id) break;
       const done = new Set();
       for (const i of list) {
-        if (done.has(i.layer) || !applyFix(ctx, i)) continue;
-        done.add(i.layer);
+        if (i.fix.layers.some((id) => done.has(id)) || !applyFix(ctx, i)) continue;
+        for (const id of i.fix.layers) done.add(id);
         n++;
       }
       if (!done.size) break;
@@ -308,5 +388,5 @@ export async function fixAll(ctx) {
 
 export function applyFix(ctx, issue) {
   if (!issue?.fix || !ctx.store.get(issue.layer)) return false;
-  return ctx.store.patch(issue.layer, (l) => issue.fix.patch(l), { label: issue.fix.undo });
+  return ctx.store.patch(issue.fix.layers, (l) => issue.fix.patch(l), { label: issue.fix.undo });
 }

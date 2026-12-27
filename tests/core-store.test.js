@@ -592,3 +592,15 @@ Deno.test("index and selection stay right across patches, reorders and normalize
   assert.deepEqual(ids.map((id) => store.index(id)), [0, 1, 2, 3]);
   assert.deepEqual(store.layers().map((l) => l.x), [100, 200, 300, 400]);
 });
+
+Deno.test("duplicate: a copied group is not woven into the first one", () => {
+  const store = new Store(createDoc());
+  const ids = store.add(["a", "b", "c"].map((name) => createLayer("shape", { name })));
+  store.group([ids[0], ids[1]]);
+  const copies = store.duplicate([ids[0], ids[1]]);
+  assert.deepEqual(store.doc.layers.map((l) => l.name), ["a", "b", "a", "b", "c"]);
+  assert.deepEqual(store.doc.layers.slice(2, 4).map((l) => l.id), copies);
+  const groups = store.doc.layers.map((l) => l.group);
+  assert.equal(groups[2], groups[3]);
+  assert.notEqual(groups[1], groups[2]);
+});

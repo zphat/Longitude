@@ -427,7 +427,7 @@ export function layoutText(layer, fonts) {
     font,
     spacing,
   };
-  if (layer.curve) bend(out, layer.curve, size);
+  if (layer.curve) bend(out, layer.curve, size, fixed);
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
   cache.set(key, out);
   return out;
@@ -437,7 +437,7 @@ export function layoutText(layer, fonts) {
 // 100 is most of a full turn. Every glyph gets a place and an angle (out.arc),
 // and the box, block and ink bounds become those of the bent text.
 const MAX_TURN = Math.PI * 1.8;
-function bend(out, curve, size) {
+function bend(out, curve, size, fixed = false) {
   const up = curve > 0;
   const turn = (Math.min(100, Math.abs(curve)) / 100) * MAX_TURN;
   const midY = (out.block.t + out.block.b) / 2;
@@ -482,7 +482,8 @@ function bend(out, curve, size) {
   out.arc = { glyphs, up, cx: ox, cy: (up ? R : -R) + oy, R, half, band: out.contentHeight };
   out.contentWidth = b.r - b.l;
   out.contentHeight = b.b - b.t;
-  out.width = Math.max(size * 0.2, out.contentWidth) + out.pad.x * 2;
+  // A fixed width is where the words wrap: bending them must not change it.
+  if (!fixed) out.width = Math.max(size * 0.2, out.contentWidth) + out.pad.x * 2;
   out.height = out.contentHeight + out.pad.y * 2;
   out.block = out.ink = { l: -out.contentWidth / 2, r: out.contentWidth / 2, t: -out.contentHeight / 2, b: out.contentHeight / 2 };
 }

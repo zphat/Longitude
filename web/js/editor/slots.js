@@ -32,7 +32,11 @@ export function fitPicture(layer, natW, natH, { cutout = false } = {}) {
   const base = { natW, natH, mask: null };
   const whole = layer.slot === "logo" || (cutout && (layer.slot === "person" || !!layer.mask));
   if (!whole) return { ...base, crop: slotCrop(natW, natH, layer.w, layer.h) };
-  const k = Math.min(layer.w / Math.max(1, natW), layer.h / Math.max(1, natH));
+  // An empty place is a frame to fit in. In place of a picture, the new one
+  // covers the same area, so swapping back and forth never shrinks it.
+  const k = layer.asset
+    ? Math.sqrt((layer.w * layer.h) / (Math.max(1, natW) * Math.max(1, natH)))
+    : Math.min(layer.w / Math.max(1, natW), layer.h / Math.max(1, natH));
   const w = Math.max(1, Math.round(natW * k * 100) / 100);
   const hgt = Math.max(1, Math.round(natH * k * 100) / 100);
   const down = layer.slot === "logo" ? 0 : (layer.h - hgt) / 2;

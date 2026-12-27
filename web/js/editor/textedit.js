@@ -75,6 +75,9 @@ function codeUnits(s, count) {
   return i;
 }
 
+// Curved text is edited straight (stage.js draws it that way meanwhile).
+const straight = (l) => (l?.curve ? { ...l, curve: 0 } : l);
+
 export function createTextEditor(ctx, editor) {
   let s = null;
 
@@ -90,7 +93,7 @@ export function createTextEditor(ctx, editor) {
 
   function position() {
     if (!s) return;
-    const layer = store().get(s.id);
+    const layer = straight(store().get(s.id));
     if (!layer || layer.type !== "text") return;
     const ta = s.ta;
     const L = layoutText(layer, ctx.fonts);
@@ -169,7 +172,7 @@ export function createTextEditor(ctx, editor) {
 
   // Index into layer.text nearest to a doc point.
   function caretIndexAt(layer, docPt) {
-    const L = layoutText(layer, ctx.fonts);
+    const L = layoutText(straight(layer), ctx.fonts);
     if (!L.lines.length) return 0;
     const p = toLocal(layer, docPt);
     const firstTop = L.lines[0].y - L.ascent;
@@ -395,7 +398,7 @@ export function createTextEditor(ctx, editor) {
       ta.focus();
     }
     setCaret(caret);
-    if (store().selection.length !== 1 || store().selection[0] !== id) store().select([id]);
+    if (store().selection.length !== 1 || store().selection[0] !== id) store().select([id], { deep: true });
     ensureFont(layer);
     // Once more after the first layout, in case the host moved meanwhile.
     s.loop = frame(position);

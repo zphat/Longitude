@@ -118,3 +118,14 @@ Deno.test("select: dragging a hidden selection says it is hidden, not locked", (
   assert.match(s.log.status.at(-1), /hidden/i);
   assert.equal(s.store.inGesture, false);
 });
+
+Deno.test("select: dragging a group takes its hidden layers along", () => {
+  const at = { x: 200, y: 200, w: 100, h: 100, group: "grp_1" };
+  const s = setup([createLayer("shape", at), createLayer("shape", { ...at, hidden: true })]);
+  s.store.select([s.ids[0]]);
+  s.tool.pointerDown(s.ev("pointerdown", 200, 200));
+  s.tool.pointerMove(s.ev("pointermove", 240, 200));
+  s.tool.pointerUp(s.ev("pointerup", 240, 200));
+  assert.deepEqual(s.ids.map((id) => s.store.get(id).x), [240, 240]);
+  assert.equal(s.store.get(s.ids[1]).hidden, true);
+});

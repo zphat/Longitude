@@ -2508,6 +2508,7 @@
   font-weight: 800;
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
+  padding-bottom: 0.12em;
 }
 .fp-sp-ptitle[data-len="mid"] {
   font-size: 56px;

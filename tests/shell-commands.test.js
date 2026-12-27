@@ -2,11 +2,12 @@
 //   deno test --allow-read tests/shell-commands.test.js
 
 import assert from "node:assert/strict";
-import { alignDeltas, distributeDeltas, coverCrop, untitledName, copyName, layerNameFromFile, fileKind } from "../web/js/ui/commands-core.js";
+import { alignUnits, collectGarbage, alignDeltas, distributeDeltas, coverCrop, untitledName, copyName, layerNameFromFile, fileKind } from "../web/js/ui/commands-core.js";
 import { startBox, rescueIsNewer, writeRescue, readRescues, clearRescue, RESCUE_PREFIX, lockDesign, designOpenElsewhere, otherWindowsOpen, holdWindowLock, WINDOW_LOCK, loadDesign, session } from "../web/js/ui/commands-core.js";
 import { Store } from "../web/js/core/store.js";
 import { ProjectStore } from "../web/js/core/assets.js";
 import { createDoc, createLayer } from "../web/js/core/model.js";
+import { createPrefs } from "../web/js/app/context.js";
 
 const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h, cx: l + w / 2, cy: t + h / 2, w, h });
 const canvas = box(0, 0, 1280, 720);
@@ -285,3 +286,56 @@ Deno.test("loadDesign: an empty new design is neither stored nor remembered", ()
     session.lock?.release();
     Object.assign(session, { open: false, lock: null });
   }));
+
+Deno.test("alignUnits: a whole group is one, part of a group is its layers", () => {
+  const layers = [
+    createLayer("shape", { id: "a", group: "grp_1", x: 100, y: 100, w: 100, h: 100 }),
+    createLayer("shape", { id: "b", group: "grp_1", x: 200, y: 100, w: 100, h: 100 }),
+    createLayer("shape", { id: "h", group: "grp_1", x: 900, y: 100, w: 100, h: 100, hidden: true }),
+    createLayer("shape", { id: "c", x: 500, y: 100, w: 100, h: 100 }),
+  ];
+  const doc = { ...createDoc(), layers };
+  const all = alignUnits(doc, layers);
+  assert.deepEqual(all.map((u) => u.layers.map((l) => l.id)), [["a", "b", "h"], ["c"]]);
+  assert.equal(all[0].box.l, 50);
+  assert.equal(all[0].box.r, 250);
+  const both = alignUnits({ ...doc, layers: [...layers, createLayer("shape", { id: "d", group: "grp_1" })] }, layers.slice(0, 2));
+  assert.equal(both.length, 2);
+});
+
+Deno.test("collectGarbage: pictures saved to My kit are kept", async () => {
+  const asked = [];
+  const kit = { images: [{ id: "k", asset: "ast_logo", mask: "ast_mask" }] };
+  await collectGarbage({
+    store: { referencedAssets: () => new Set(["ast_doc"]) },
+    prefs: { get: (k) => (k === "kit" ? kit : null) },
+    assets: { gc: (list) => (asked.push(...list), 0) },
+  });
+  assert.deepEqual(asked.sort(), ["ast_doc", "ast_logo", "ast_mask"]);
+});
+
+Deno.test("prefs: two windows never write over each other's settings", () => {
+  const map = new Map([["longitude.prefs.v1", JSON.stringify({ theme: "chalk" })]]);
+  const had = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, String(v)) } });
+  try {
+    const stored = () => JSON.parse(map.get("longitude.prefs.v1"));
+    const one = createPrefs(new EventTarget());
+    const two = createPrefs(new EventTarget());
+    one.set("kit", { colors: ["#112233"] });
+    one.flush();
+    two.set("snap", false);
+    two.flush();
+    assert.deepEqual(stored(), { theme: "chalk", kit: { colors: ["#112233"] }, snap: false });
+    two.set("theme", undefined);
+    two.flush();
+    assert.deepEqual(stored(), { kit: { colors: ["#112233"] }, snap: false });
+    // Closing a window that changed nothing writes nothing.
+    map.set("longitude.prefs.v1", JSON.stringify({ later: 1 }));
+    one.flush();
+    assert.deepEqual(stored(), { later: 1 });
+  } finally {
+    if (had) Object.defineProperty(globalThis, "localStorage", had);
+    else delete globalThis.localStorage;
+  }
+});

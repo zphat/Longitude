@@ -121,10 +121,20 @@ export const EMOJI = `😱 shock scared scream
     return { char: line.slice(0, i), words: line.slice(i + 1) };
   });
 
+// A picture, a flag (two letters of a kind) or a keycap.
+const EMOJI_CHAR = /\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3/u;
+
+// Every emoji in a pasted text, whole: a family or a flag is many characters.
+function typedEmoji(text) {
+  if (typeof Intl.Segmenter !== "function") return [text.slice(0, 40)];
+  const parts = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].map((s) => s.segment);
+  return [...new Set(parts.filter((c) => EMOJI_CHAR.test(c)))].slice(0, 24);
+}
+
 export function findEmoji(query) {
   const q = String(query || "").trim().toLowerCase();
   if (!q) return EMOJI;
-  if (/\p{Extended_Pictographic}/u.test(q)) return [{ char: q.slice(0, 12), words: "typed" }];
+  if (EMOJI_CHAR.test(q)) return typedEmoji(q).map((char) => ({ char, words: "typed" }));
   const parts = q.split(/\s+/);
   return EMOJI.filter((e) => parts.every((p) => e.words.split(" ").some((w) => w.startsWith(p))));
 }

@@ -129,6 +129,8 @@ Deno.test("one version everywhere: tauri.conf.json, Cargo.toml, package.json, th
   assert.equal(conf.version, VERSION);
   assert.equal(cargoVersion, VERSION);
   assert.equal(pkg.version, VERSION);
+  const sw = await Deno.readTextFile(new URL("../web/sw.js", import.meta.url));
+  assert.equal(sw.match(/VERSION = "([^"]+)"/)?.[1], VERSION);
   assert.equal(conf.identifier, "app.longitude.desktop");
   assert.equal(conf.productName, "Longitude");
 });

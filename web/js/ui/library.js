@@ -5,7 +5,7 @@
 import { h, svg, clear, debounce } from "./dom.js";
 import { icon } from "./icons.js";
 import { iconButton } from "./controls.js";
-import { createLayer } from "../core/model.js";
+import { createLayer, uid } from "../core/model.js";
 import { createCanvas } from "../core/effects.js";
 import { layoutText } from "../core/textlayout.js";
 import { renderToCanvas } from "../core/render.js";
@@ -81,9 +81,10 @@ function badge(W, H, b) {
 
 function numberBadge(W, H) {
   const s = Math.round(Math.min(W, H) * 0.24);
+  const group = uid("grp");
   return [
-    createLayer("shape", { shape: "ellipse", name: "Badge", x: W / 2, y: H / 2, w: s, h: s, fill: { on: true, color: "#e5202b" }, stroke: { on: true, color: "#ffffff", width: s * 0.06 } }),
-    createLayer("text", { text: "1", name: "Number", font: "Archivo Black", size: s * 0.62, color: "#ffffff", stroke: { on: false }, x: W / 2, y: H / 2 }),
+    createLayer("shape", { group, shape: "ellipse", name: "Badge", x: W / 2, y: H / 2, w: s, h: s, fill: { on: true, color: "#e5202b" }, stroke: { on: true, color: "#ffffff", width: s * 0.06 } }),
+    createLayer("text", { group, text: "1", name: "Number", font: "Archivo Black", size: s * 0.62, color: "#ffffff", stroke: { on: false }, x: W / 2, y: H / 2 }),
   ];
 }
 
@@ -168,7 +169,7 @@ function withRemove(el, name, onRemove) {
 function layoutsTab(ctx, body) {
   const { width, height } = ctx.store.doc;
   body.append(
-    note("Pick a starting point. Your photos move into it, and Undo brings the old design back."),
+    note("Pick a starting point. Your photos move into it and its words replace yours. Undo brings the old design back."),
     h(
       "div",
       { class: ["lib-grid", "lay-grid", height > width * 1.2 && "tall"] },
@@ -248,10 +249,7 @@ function elementsTab(ctx, body) {
       }),
       (() => {
         const el = h("button", { type: "button", class: "lib-badge round", "aria-label": "Add a number badge" }, "1");
-        el.addEventListener("click", () => {
-          const ids = add(ctx, numberBadge(...size()), "Add number");
-          ctx.store.group(ids, { coalesce: "add" });
-        });
+        el.addEventListener("click", () => add(ctx, numberBadge(...size()), "Add number"));
         return el;
       })(),
     ),

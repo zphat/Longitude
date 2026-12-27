@@ -44,7 +44,7 @@ export function pasteStyle(ctx) {
         if (copied.type === "text") return null;
         return pickKeys(copied.look, ["shadow", "glow"].filter((k) => copied.look[k]));
       }
-      return l.type === "text" ? styleProps(copied.look, l.size) : plain(copied.look);
+      return l.type === "text" ? { curve: 0, ...styleProps(copied.look, l.size) } : plain(copied.look);
     },
     { label: "Paste style" },
   );
@@ -269,33 +269,60 @@ export function insertFromKit(ctx, item) {
 
 // ---- layouts --------------------------------------------------------------------------------
 
+// Photos a layout had no place for: hidden, and first in line for the next one.
+const parked = new Set();
+
 // Puts a layout on the open design. The pictures it already has go into the
-// slots, biggest first; anything that does not fit stays on top.
+// places, biggest first. Small ones (a logo, an emoji) stay on top, and photos
+// without a place are kept as hidden layers. The words are the layout's own.
 export async function useLayout(ctx, id) {
-  const { layoutDoc } = await import("../library/layouts.js");
+  const { layoutDoc, layoutWords } = await import("../library/layouts.js");
   const doc = ctx.store.doc;
   const next = await layoutDoc(id, doc.width, doc.height, ctx.fonts);
   if (!next) return false;
   const { isEmptySlot, fitPicture } = await import("../editor/slots.js");
-  const own = doc.layers.filter((l) => l.type === "image" && l.asset).sort((a, b) => b.w * b.h - a.w * a.h);
+  const own = doc.layers.filter((l) => l.type === "image" && l.asset).sort((a, b) => a.hidden - b.hidden || b.w * b.h - a.w * a.h);
   const order = next.layers.filter(isEmptySlot);
-  // A cutout goes to a person's place first, a photo to a photo's.
+  const small = [];
+  const left = [];
   for (const img of own) {
-    const want = img.mask || img.slot === "person" ? "person" : "photo";
-    const at = Math.max(0, order.findIndex((s) => s.slot === want));
+    if (img.hidden && !parked.has(img.id)) {
+      left.push(img);
+      continue;
+    }
+    const isSmall = img.slot === "logo" || img.w * img.h < doc.width * doc.height * 0.08;
+    // A cutout goes to a person's place first, a photo to a photo's.
+    const want = isSmall ? "logo" : img.mask || img.slot === "person" ? "person" : "photo";
+    let at = order.findIndex((s) => s.slot === want);
+    if (at < 0 && !isSmall) at = order.findIndex((s) => s.slot !== "logo");
+    if (at < 0) {
+      (isSmall ? small : left).push(img);
+      continue;
+    }
     const s = order.splice(at, 1)[0];
-    if (!s) break;
-    Object.assign(s, { asset: img.asset, ...fitPicture(s, img.natW, img.natH, {}), mask: img.mask, adjust: plain(img.adjust), filters: plain(img.filters) });
-    if (img.mask) Object.assign(s, { crop: plain(img.crop) }, fitCut(s, img));
+    parked.delete(img.id);
+    const box = { ...s };
+    Object.assign(s, { asset: img.asset, ...fitPicture(box, img.natW, img.natH, {}), mask: img.mask, adjust: plain(img.adjust), filters: plain(img.filters), flipX: img.flipX, flipY: img.flipY });
+    if (img.mask) Object.assign(s, { crop: plain(img.crop) }, fitCut(box, img));
   }
+  // Only what was showing is news; layers the user had hidden stay as they were.
+  const gone = left.filter((l) => !l.hidden).length;
+  for (const l of left) if (!l.hidden) parked.add(l.id);
+  const stock = layoutWords();
+  const typed = doc.layers.some((l) => l.type === "text" && !l.hidden && l.text.trim() && !stock.has(l.text));
   ctx.store.update(
     (d) => {
       d.background = next.background;
-      d.layers = next.layers;
+      d.layers = [...next.layers, ...left.map((l) => ({ ...plain(l), hidden: true, group: "" })), ...small.map((l) => ({ ...plain(l), group: "" }))];
     },
     { label: "Layout", selection: [] },
   );
   ctx.editor?.setTool?.("select");
+  const news = [
+    typed && "Your words were replaced by the layout's.",
+    gone && `${gone === 1 ? "One photo had" : `${gone} photos had`} no place here and ${gone === 1 ? "is" : "are"} hidden in Layers.`,
+  ].filter(Boolean);
+  if (news.length) ctx.ui.toast?.(news.join(" "), { kind: "info", id: "layout", timeout: 8000, action: { label: "Undo", run: () => ctx.commands.run("edit.undo") } });
   return true;
 }
 

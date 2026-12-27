@@ -247,7 +247,8 @@ function askOpenElsewhere(ctx, name) {
 // undo history may still need images this window does not know about.
 export async function collectGarbage(ctx) {
   if (await otherWindowsOpen()) return 0;
-  return ctx.assets?.gc?.(ctx.store.referencedAssets?.() || []) ?? 0;
+  const { kitAssets } = await import("../app/kit.js");
+  return ctx.assets?.gc?.([...(ctx.store.referencedAssets?.() || []), ...kitAssets(ctx)]) ?? 0;
 }
 
 // ---- rescue copies ---------------------------------------------------------------------
@@ -561,6 +562,7 @@ export async function deleteDesign(ctx, id) {
   const current = ctx.store.doc.id === id;
   if (current) await session.autosave?.flush?.({ thumb: false });
   await ctx.projects.remove(id);
+  ctx.emit?.("versions", {});
   session.savedIds.delete(id);
   if (session.lastOpened === id) session.lastOpened = null;
   clearRescue(id);
@@ -607,11 +609,28 @@ const selected = (ctx) => (has(ctx) ? ctx.store.selected() : []);
 const movable = (ctx) => selected(ctx).filter((l) => !l.locked);
 const canvasBox = (doc) => ({ l: 0, t: 0, r: doc.width, b: doc.height, cx: doc.width / 2, cy: doc.height / 2 });
 
-function applyDeltas(ctx, layers, deltas, label) {
+// What align and distribute move as one: a whole selected group, or one layer.
+// Part of a group (picked in Layers) is separate layers. { box, layers }: the
+// box of what shows, and the unlocked layers, a group's hidden ones included.
+export function alignUnits(doc, selection) {
+  const ids = new Set(selection.map((l) => l.id));
+  const apart = new Set(doc.layers.filter((l) => l.group && !l.hidden && !ids.has(l.id)).map((l) => l.group));
   const map = new Map();
-  layers.forEach((l, i) => {
+  for (const l of selection) {
+    const key = l.group && !apart.has(l.group) ? l.group : l.id;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(l);
+  }
+  return [...map.values()]
+    .filter((list) => list.some((l) => !l.hidden))
+    .map((list) => ({ box: unionBox(list.filter((l) => !l.hidden).map(aabb)), layers: list.filter((l) => !l.locked) }));
+}
+
+function applyDeltas(ctx, units, deltas, label) {
+  const map = new Map();
+  units.forEach((u, i) => {
     const d = deltas[i];
-    if (Math.abs(d.dx) > 1e-6 || Math.abs(d.dy) > 1e-6) map.set(l.id, d);
+    if (Math.abs(d.dx) > 1e-6 || Math.abs(d.dy) > 1e-6) for (const l of u.layers) map.set(l.id, d);
   });
   if (!map.size) return false;
   ctx.store.patch([...map.keys()], (l) => {
@@ -623,33 +642,35 @@ function applyDeltas(ctx, layers, deltas, label) {
 }
 
 function align(ctx, mode) {
-  const all = selected(ctx).filter((l) => !l.hidden);
-  const layers = all.filter((l) => !l.locked);
-  if (!layers.length) return;
-  const boxes = layers.map(aabb);
   const doc = ctx.store.doc;
+  const all = alignUnits(doc, selected(ctx));
+  const units = all.filter((u) => u.layers.length);
+  if (!units.length) return;
+  const boxes = units.map((u) => u.box);
   let moved;
-  if (mode === "center" && layers.length > 1) {
+  if (mode === "center") {
     const u = unionBox(boxes);
     const d = { dx: doc.width / 2 - u.cx, dy: doc.height / 2 - u.cy };
-    moved = applyDeltas(ctx, layers, boxes.map(() => d), "Center on canvas");
+    moved = applyDeltas(ctx, units, boxes.map(() => d), "Center on canvas");
   } else {
-    const target = all.length > 1 && mode !== "center" ? unionBox(all.map(aabb)) : canvasBox(doc);
-    moved = applyDeltas(ctx, layers, alignDeltas(boxes, mode, target), mode === "center" ? "Center on canvas" : "Align");
+    const target = all.length > 1 ? unionBox(all.map((u) => u.box)) : canvasBox(doc);
+    moved = applyDeltas(ctx, units, alignDeltas(boxes, mode, target), "Align");
   }
   // Nothing moved: say so, so the click does not look ignored.
   if (!moved) {
-    ctx.editor?.flash?.(layers.map((l) => l.id));
+    ctx.editor?.flash?.(units.flatMap((u) => u.layers.map((l) => l.id)));
     const msg = mode === "center" ? "Already centered" : "Already aligned";
     if (ctx.editor?.flashStatus) ctx.editor.flashStatus(msg);
     else ctx.ui.toast?.(msg, { kind: "info", id: "align-noop" });
   }
 }
 
+const spaced = (ctx) => (has(ctx) ? alignUnits(ctx.store.doc, selected(ctx)).filter((u) => u.layers.length) : []);
+
 function distribute(ctx, axis) {
-  const layers = movable(ctx).filter((l) => !l.hidden);
-  if (layers.length < 3) return;
-  applyDeltas(ctx, layers, distributeDeltas(layers.map(aabb), axis), "Distribute");
+  const units = spaced(ctx);
+  if (units.length < 3) return;
+  applyDeltas(ctx, units, distributeDeltas(units.map((u) => u.box), axis), "Distribute");
 }
 
 function flip(ctx, axis) {
@@ -976,8 +997,8 @@ export function registerCoreCommands(ctx) {
   for (const [id, title, iconName, keys, kw] of alignDefs) {
     reg({ id, title, group: "Align", icon: iconName, keys: keys || undefined, keywords: `align arrange ${kw} canvas selection`, when: anyMovable, run: (ctx) => align(ctx, id.slice(6)) });
   }
-  reg({ id: "align.distribute-h", title: "Distribute horizontally", group: "Align", icon: "distribute-h", keywords: "space evenly spacing gap", when: (ctx) => movable(ctx).length >= 3, run: (ctx) => distribute(ctx, "h") });
-  reg({ id: "align.distribute-v", title: "Distribute vertically", group: "Align", icon: "distribute-v", keywords: "space evenly spacing gap", when: (ctx) => movable(ctx).length >= 3, run: (ctx) => distribute(ctx, "v") });
+  reg({ id: "align.distribute-h", title: "Distribute horizontally", group: "Align", icon: "distribute-h", keywords: "space evenly spacing gap", when: (ctx) => spaced(ctx).length >= 3, run: (ctx) => distribute(ctx, "h") });
+  reg({ id: "align.distribute-v", title: "Distribute vertically", group: "Align", icon: "distribute-v", keywords: "space evenly spacing gap", when: (ctx) => spaced(ctx).length >= 3, run: (ctx) => distribute(ctx, "v") });
 
   // ---- nudge (arrow keys; Shift moves 10 px)
   const nudges = [

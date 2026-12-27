@@ -24,7 +24,7 @@
 // tests/shell-boot.test.js checks that PRECACHE lists every file main.js can
 // reach (static and dynamic imports, the worker, stylesheets, the UI fonts).
 
-const VERSION = "0.1.1";
+const VERSION = "0.2.0";
 const SHELL = `longitude-shell-${VERSION}`;
 const DATA = `longitude-data-${VERSION}`;
 const NEXT = `longitude-next-${VERSION}`;
@@ -285,20 +285,30 @@ function recheck() {
   checking = (async () => {
     const shell = await caches.open(SHELL);
     const keys = await shell.keys();
+    // Files the install could not get are part of the set too.
+    const have = new Set(keys.map((k) => k.url));
+    for (const path of PRECACHE) {
+      const url = new URL(path, SCOPE).href;
+      if (!have.has(url)) keys.push(new Request(url));
+    }
     const changed = [];
+    let whole = true; // false: a file could not be fetched, so nothing is staged
     for (let i = 0; i < keys.length; i += 6) {
       await Promise.all(
         keys.slice(i, i + 6).map(async (req) => {
           try {
             const old = await shell.match(req);
             const res = await fetch(req.url, { cache: "no-cache" });
+            if (res.status >= 500) whole = false;
             if (!cacheable(res) || (old && (await sameBody(old, res)))) return;
             changed.push([req, res]);
-          } catch {}
+          } catch {
+            whole = false;
+          }
         }),
       );
     }
-    if (!changed.length) return;
+    if (!whole || !changed.length) return;
     // Every changed file is fetched before any is staged; the set replaces
     // whatever an earlier check staged and is marked ready last.
     await serial(async () => {
@@ -329,9 +339,30 @@ self.addEventListener("install", (event) => {
         }),
       );
       await carryShell();
+      await completeOldShells();
     })(),
   );
 });
+
+// A page still run by the worker before this one may switch to this version's
+// files (its recheck stages what changed), which need modules it never heard
+// of. Those are added to its cache, so that page also starts offline. Nothing
+// it already has is touched.
+async function completeOldShells() {
+  try {
+    const shell = await caches.open(SHELL);
+    for (const key of await caches.keys()) {
+      if (key === SHELL || !/^longitude-shell-/.test(key)) continue;
+      const old = await caches.open(key);
+      for (const path of PRECACHE) {
+        const url = new URL(path, SCOPE).href;
+        if (await old.match(url)) continue;
+        const res = await shell.match(url);
+        if (res) await old.put(url, res);
+      }
+    }
+  } catch {}
+}
 
 // After a VERSION bump: whatever else the old shell cache held (design fonts,
 // files loaded on a path PRECACHE does not list) is fetched fresh into the new

@@ -69,7 +69,7 @@ function scaled(look, k) {
 }
 
 // Layer props for a look at a letter size.
-export const styleProps = (look, size) => scaled(look, clampNum(size, 4, 4000, 100));
+export const styleProps = (look, size) => ({ ...scaled(look, clampNum(size, 4, 4000, 100)), ...(look.curve ? { curve: look.curve } : {}) });
 
 // The look of a text layer, ready to keep or to put on another one.
 export function styleOf(layer) {

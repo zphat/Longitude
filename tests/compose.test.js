@@ -8,7 +8,8 @@ import { TEXT_STYLES, styleProps } from "../web/js/library/textstyles.js";
 import { findEmoji } from "../web/js/library/emoji.js";
 import { emptySlots, fitPicture, isEmptySlot, slotCrop } from "../web/js/editor/slots.js";
 import { normalizeKit } from "../web/js/app/kit.js";
-import { enhanceFrom } from "../web/js/features/compose.js";
+import { enhanceFrom, useLayout } from "../web/js/features/compose.js";
+import { Store } from "../web/js/core/store.js";
 import { bringInto, checkContrast, checkLayout, contrast, moveInto, moveOff, rgbOf, settle } from "../web/js/features/check.js";
 
 const doc = (layers, o = {}) => normalizeDoc({ ...createDoc({ width: 1280, height: 720, ...o }), layers });
@@ -199,4 +200,99 @@ Deno.test("panelShown: narrow windows start closed, wide ones open", async () =>
   assert.equal(panelShown(body("narrow")), false);
   assert.equal(panelShown(body("narrow", "panel-open")), true);
   assert.equal(panelShown(body("ui-hidden")), false);
+});
+
+const wordBoxes = (d) => d.layers.filter((l) => l.type === "text").map((l) => ({ l: l.x - l.w * 0.45, r: l.x + l.w * 0.45, t: l.y - l.h * 0.34, b: l.y + l.h * 0.34 }));
+const meet = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
+
+Deno.test("check: lines that are cut off come back in one above the other", () => {
+  const d = settle(doc([
+    text({ id: "a", text: "First", y: 690 }),
+    text({ id: "b", text: "Second", y: 830 }),
+    text({ id: "c", text: "Third", y: 970 }),
+  ]), null);
+  assert.deepEqual(ids(checkLayout(d)).filter((i) => i === "cut"), []);
+  const [a, b, c] = d.layers;
+  assert.ok(a.y < b.y && b.y < c.y);
+  const boxes = wordBoxes(d);
+  assert.ok(!meet(boxes[0], boxes[1]) && !meet(boxes[1], boxes[2]) && !meet(boxes[0], boxes[2]));
+});
+
+Deno.test("check: words far apart are moved on their own", () => {
+  const d = settle(doc([text({ id: "a", x: 100, y: 90 }), text({ id: "b", x: 1180, y: 400 })]), null);
+  assert.equal(d.layers[0].size, 120);
+  assert.equal(d.layers[1].size, 120);
+  assert.equal(d.layers[1].y, 400);
+});
+
+Deno.test("check: a fix never touches a locked layer, and moves a group as a whole", () => {
+  assert.equal(checkLayout(doc([text({ x: 20, locked: true })]))[0].fix, null);
+  const badge = createLayer("shape", { id: "s", group: "grp_1", x: 60, y: 300, w: 300, h: 200 });
+  const d = doc([badge, text({ id: "t", group: "grp_1", x: 60, y: 300, w: 260, h: 120, size: 100 })]);
+  const { fix } = checkLayout(d).find((i) => i.id === "cut");
+  assert.deepEqual([...fix.layers].sort(), ["s", "t"]);
+  const [s, t] = d.layers.map((l) => fix.patch(l));
+  assert.equal(s.x - d.layers[0].x, t.x - d.layers[1].x);
+  assert.equal(t.size, undefined);
+  // Making only the words of a group bigger would break it.
+  assert.equal(checkLayout(doc([text({ size: 30, w: 100, h: 36, group: "grp_1" })]))[0].fix, null);
+});
+
+Deno.test("check: the video length only counts where YouTube shows one", () => {
+  const d = doc([text({ x: 1060, y: 640 })]);
+  assert.deepEqual(ids(checkLayout(d, { group: "Spotify" })), []);
+  assert.deepEqual(ids(checkLayout(d, { group: "YouTube" })), ["badge"]);
+});
+
+Deno.test("slots: replacing a cutout again and again never shrinks it", () => {
+  let l = { ...createLayer("image", { slot: "person", x: 600, y: 400, w: 500, h: 600 }), asset: "a", mask: "m" };
+  const area = l.w * l.h;
+  const foot = l.y + l.h / 2;
+  for (const [w, h] of [[800, 400], [300, 900], [500, 500], [800, 400]]) l = { ...l, ...fitPicture(l, w, h, { cutout: true }), mask: "m" };
+  assert.ok(Math.abs(l.w * l.h - area) < area * 0.01);
+  assert.ok(Math.abs(l.y + l.h / 2 - foot) < 0.5);
+});
+
+const photo = (o) => createLayer("image", { asset: `ast_${o.id}`, natW: 1600, natH: 900, x: 640, y: 360, w: 800, h: 450, ...o });
+function layoutCtx(layers) {
+  const store = new Store(doc(layers));
+  const said = [];
+  return { store, said, fonts: null, ui: { toast: (t) => said.push(t) }, commands: { run: () => store.undo() } };
+}
+
+Deno.test("layouts: every photo is kept, mirrored ones stay mirrored", async () => {
+  const c = layoutCtx([photo({ id: "big", w: 1280, h: 720, flipX: true }), photo({ id: "mid" }), photo({ id: "tiny", w: 120, h: 120 }), photo({ id: "off", hidden: true, w: 1279, h: 719 })]);
+  await useLayout(c, "type-poster");
+  const by = (a) => c.store.doc.layers.find((l) => l.asset === `ast_${a}`);
+  assert.equal(by("big").hidden, true);
+  assert.equal(by("mid").hidden, true);
+  assert.equal(by("tiny").hidden, false);
+  assert.equal(by("off").hidden, true);
+  assert.match(c.said[0], /^2 photos had no place here/);
+  // The next layout has places: the photos come back, the one the user hid does not.
+  await useLayout(c, "versus");
+  assert.equal(by("big").hidden, false);
+  assert.equal(by("big").flipX, true);
+  assert.equal(by("mid").hidden, false);
+  assert.equal(by("off").hidden, true);
+  assert.equal(c.store.doc.layers.filter((l) => l.asset === "ast_big").length, 1);
+  assert.equal(c.said.length, 1);
+});
+
+Deno.test("layouts: replaced words are said, a layout's own are not", async () => {
+  const c = layoutCtx([text({ text: "My own title" })]);
+  await useLayout(c, "type-poster");
+  assert.match(c.said[0], /words were replaced/);
+  await useLayout(c, "versus");
+  assert.equal(c.said.length, 1);
+});
+
+Deno.test("text styles: a curve is part of the look", () => {
+  assert.equal(styleProps({ ...TEXT_STYLES[0].look, curve: 40 }, 100).curve, 40);
+  assert.ok(!("curve" in styleProps(TEXT_STYLES[0].look, 100)));
+});
+
+Deno.test("emoji: flags, keycaps and families are taken whole", () => {
+  for (const e of ["🇯🇵", "5️⃣", "👨‍👩‍👧‍👦", "🏴󠁧󠁢󠁳󠁣󠁴󠁿"]) assert.deepEqual(findEmoji(e).map((x) => x.char), [e]);
+  assert.equal(findEmoji("5").filter((x) => x.words === "typed").length, 0);
 });

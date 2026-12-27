@@ -130,7 +130,9 @@ export function createImporter(core) {
     const l = store.get(id);
     if (!l) return false;
     const empty = isEmptySlot(l);
-    const props = { asset, ...fitPicture(l, info.w, info.h, { cutout }) };
+    // A cutout's box hugs the person: start from the box the photo had.
+    const box = (l.mask && ctx.bg?.untrimProps?.(id)) || {};
+    const props = { asset, ...box, ...fitPicture({ ...l, ...box }, info.w, info.h, { cutout }) };
     if (empty || !l.name || l.name === "Image") props.name = nameFromFile(file.name);
     store.patch(id, props, { label: empty ? "Add photo" : "Replace image" });
     if (!store.selection.includes(id)) store.select([id], { deep: true });
@@ -263,7 +265,9 @@ export function createImporter(core) {
         input.value = "";
         const target = pickInto;
         pickInto = null;
-        if (target && files.length && classifyFile(files[0]) === "image") {
+        // Several photos picked for an empty place: the rest go to the next ones.
+        if (target && files.length > 1 && isEmptySlot(store.get(target))) store.select([target], { deep: true });
+        else if (target && files.length && classifyFile(files[0]) === "image") {
           core.setStatus("Adding image");
           putInto(target, files[0])
             .catch((err) => toast(err.message || "That image could not be added.", { kind: "error" }))
@@ -277,6 +281,7 @@ export function createImporter(core) {
       });
       document.body.append(input);
     }
+    input.multiple = !into || isEmptySlot(store.get(into));
     input.click();
   }
 

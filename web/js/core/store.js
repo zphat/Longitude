@@ -375,6 +375,10 @@ export class Store extends EventTarget {
     const newIds = [];
     const copies = [];
     const d = Number.isFinite(Number(offset)) ? Number(offset) : 24;
+    // Copies of a group stay together, above the group's topmost copied layer.
+    const top = new Map();
+    const held = new Map();
+    for (const l of this.doc.layers) if (l.group && set.has(l.id)) top.set(l.group, l.id);
     for (const l of this.doc.layers) {
       out.push(l);
       if (!set.has(l.id)) continue;
@@ -382,8 +386,14 @@ export class Store extends EventTarget {
       c.x += d;
       c.y += d;
       copies.push(c);
-      out.push(c);
       newIds.push(c.id);
+      if (!l.group) {
+        out.push(c);
+        continue;
+      }
+      if (!held.has(l.group)) held.set(l.group, []);
+      held.get(l.group).push(c);
+      if (top.get(l.group) === l.id) out.push(...held.get(l.group));
     }
     regroup(copies);
     this._apply({ ...this.doc, layers: out }, { reason: "add", ids: newIds, normalize: newIds, prevMap: new Map(), label, selection: select ? newIds : null, ...opts });

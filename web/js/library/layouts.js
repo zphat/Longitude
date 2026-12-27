@@ -246,6 +246,17 @@ export function layoutsFor(w, h) {
   return [...list.filter(fits), ...list.filter((l) => !fits(l) && (STACKS.has(l.id) || !BUILT_IN.has(l.id)))];
 }
 
+// The words the layouts come with, to tell them from words someone typed.
+export function layoutWords() {
+  const out = new Set(["Your text"]);
+  for (const def of layouts.list()) {
+    try {
+      for (const l of typeof def.layers === "function" ? def.layers() : def.layers) if (l.text) out.add(l.text);
+    } catch {}
+  }
+  return out;
+}
+
 const memo = new Map();
 
 // A design made from a layout for a W x H canvas (new layer ids every time).

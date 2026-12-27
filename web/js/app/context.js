@@ -3,7 +3,7 @@
 
 import { isMac, fieldOwnsCombo } from "../ui/dom.js";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 const ID_RE = /^[a-z][a-z0-9._-]{0,63}$/;
 
 // A keyed list with change events. register() returns a dispose function.
@@ -188,21 +188,45 @@ export function createCommands(ctx) {
 const PREFS_KEY = "longitude.prefs.v1";
 
 export function createPrefs(events) {
-  let data = {};
-  try {
-    data = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
-  } catch {
-    data = {};
-  }
-  let t = 0;
-  const persist = () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(data));
-      } catch {}
-    }, 150);
+  const stored = (fallback) => {
+    try {
+      const v = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      return v && typeof v === "object" && !Array.isArray(v) ? v : fallback;
+    } catch {
+      return fallback;
+    }
   };
+  const data = stored({});
+  // Keys this window changed and has not stored yet. Only these are written,
+  // on top of what is stored by then: another window may have saved others.
+  const changed = new Set();
+  let t = 0;
+  const write = () => {
+    clearTimeout(t);
+    if (!changed.size) return;
+    const next = stored({ ...data });
+    for (const key of changed) {
+      if (Object.hasOwn(data, key)) next[key] = data[key];
+      else delete next[key];
+    }
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      changed.clear();
+    } catch {}
+  };
+  // What another window saved is used from the next read on.
+  globalThis.addEventListener?.("storage", (e) => {
+    if (e.key !== PREFS_KEY) return;
+    const next = stored(null);
+    if (!next) return;
+    const kit = JSON.stringify(data.kit);
+    for (const key of new Set([...Object.keys(data), ...Object.keys(next)])) {
+      if (changed.has(key)) continue;
+      if (Object.hasOwn(next, key)) data[key] = next[key];
+      else delete data[key];
+    }
+    if (JSON.stringify(data.kit) !== kit) events.dispatchEvent(new CustomEvent("kit", { detail: data.kit }));
+  });
   const prefs = {
     get(key, fallback) {
       return Object.hasOwn(data, key) ? data[key] : fallback;
@@ -210,7 +234,9 @@ export function createPrefs(events) {
     set(key, value) {
       if (value === undefined) delete data[key];
       else data[key] = value;
-      persist();
+      changed.add(key);
+      clearTimeout(t);
+      t = setTimeout(write, 150);
       events.dispatchEvent(new CustomEvent("prefs", { detail: { key, value } }));
     },
     // A namespaced view for one mod: keys become "mod:<id>:<key>".
@@ -220,12 +246,7 @@ export function createPrefs(events) {
         set: (k, v) => prefs.set(`mod:${prefix}:${k}`, v),
       };
     },
-    flush() {
-      clearTimeout(t);
-      try {
-        localStorage.setItem(PREFS_KEY, JSON.stringify(data));
-      } catch {}
-    },
+    flush: write,
   };
   return prefs;
 }

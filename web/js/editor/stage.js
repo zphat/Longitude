@@ -8,9 +8,16 @@
 import { renderDoc } from "../core/render.js";
 import { resetContext } from "../core/effects.js";
 import { corners } from "../core/geometry.js";
+import { measureBox } from "../core/textlayout.js";
 
 const SCAN_MS = 1500;
 export const FLASH_MS = 600;
+
+// A curved text layer as it is typed: straight, in the box straight words need.
+function unbent(l) {
+  const flat = { ...l, curve: 0 };
+  return { ...flat, ...measureBox(flat) };
+}
 
 function makeCanvas(w, h) {
   const c = document.createElement("canvas");
@@ -387,7 +394,9 @@ export function createStage(core) {
   function draw(now = performance.now()) {
     const vp = core.viewport;
     const store = core.store;
-    const doc = store.doc;
+    // Curved words are typed straight, under the caret, and bend again after.
+    const bent = core.textEditing && store.get(core.textEditing)?.curve ? core.textEditing : null;
+    const doc = bent ? { ...store.doc, layers: store.doc.layers.map((l) => (l.id === bent ? unbent(l) : l)) } : store.doc;
     const S = core.state;
     const dpr = vp.dpr;
     const W = canvas.width;

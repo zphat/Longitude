@@ -230,7 +230,7 @@ export function createPalette(ctx) {
           keywords: `layer select ${l.type}`,
           queryOnly: true,
           run: () => {
-            ctx.store.select([l.id]);
+            ctx.store.select([l.id], { deep: true });
             ctx.editor?.flash?.([l.id]);
           },
         });

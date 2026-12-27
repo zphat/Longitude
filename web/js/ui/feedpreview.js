@@ -391,7 +391,7 @@ function ytWatch(state) {
     ),
     h("div", { class: "fp-yt-desc" }, bar(30, "s"), bar(92, "s"), bar(76, "s")),
   );
-  const items = Array.from({ length: 9 }, (_, i) => ytCompact(state, i === 1, 120 + i));
+  const items = fill(state, ytCompact, 9, 1, 120);
   const secondary = h("div", { class: "fp-yt-secondary" }, chips(["All", "From this channel", "Related", "For you"], "sm"), items);
   return h("div", { class: "fp-yt-watch" }, primary, secondary);
 }
@@ -465,13 +465,13 @@ function spRow(state, mine, seed, round = false) {
       "div",
       { class: "fp-sp-rowtext" },
       mine ? bind("title", "div", "fp-sp-name") : h("div", { class: "fp-sp-name mock" }, bar(r(50, 85), "t-sm")),
-      mine ? h("div", { class: "fp-sp-sub" }, "Podcast · ", bind("channel")) : h("div", { class: "fp-sp-sub mock" }, bar(r(40, 70), "s")),
+      mine ? h("div", { class: "fp-sp-sub" }, state.letter ? `Version ${state.letter} · ` : "Podcast · ", bind("channel")) : h("div", { class: "fp-sp-sub mock" }, bar(r(40, 70), "s")),
     ),
   );
 }
 
 function spLibrary(state) {
-  const rows = Array.from({ length: 9 }, (_, i) => spRow(state, i === 2, 200 + i, i === 4 || i === 7));
+  const rows = fill(state, (s, mine, seed) => spRow(s, mine, seed, seed === 204 || seed === 207), 9, 2, 200);
   return h(
     "aside",
     { class: "fp-sp-lib" },
@@ -526,7 +526,7 @@ function spPlaylist(state) {
   const header = h(
     "div",
     { class: "fp-sp-head" },
-    h("div", { class: "fp-sp-cover xl mine" }, mineImage(state, "cover")),
+    placesOf(state).slice(0, 3).map((s) => h("div", { class: "fp-sp-cover xl mine" }, mineImage(s, "cover"), s.letter ? h("span", { class: "fp-letter" }, s.letter) : null)),
     h(
       "div",
       { class: "fp-sp-head-text" },

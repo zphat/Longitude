@@ -301,7 +301,9 @@ export function installDesktop(ctx, { openFiles, flush, preload } = {}) {
   });
   // After the app's own key handlers (keyboard.js listens on window too).
   g.addEventListener("keydown", (e) => {
-    if (blockedShortcut(e)) e.preventDefault();
+    // Ctrl+G groups layers. With nothing to group it would open "find next".
+    const find = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "g";
+    if (find || blockedShortcut(e)) e.preventDefault();
   });
   // Mouse back and forward buttons.
   const noHistory = (e) => {

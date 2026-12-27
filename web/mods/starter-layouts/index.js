@@ -60,5 +60,7 @@ export const LAYOUTS = [
 ];
 
 export function activate(api) {
+  // The page before an update can load this file once: no layouts there yet.
+  if (!api.layouts) return;
   for (const layout of LAYOUTS) api.layouts.register({ ...layout, id: `starter-layouts.${layout.id}` });
 }

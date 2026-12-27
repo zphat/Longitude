@@ -116,7 +116,7 @@ export function createCrop(core) {
     core.settlePointer?.();
     if (s) end(true);
     if (core.textEditing) core.editor.stopTextEdit();
-    store.select([id]);
+    store.select([id], { deep: true });
     store.begin("Crop");
     const { F, I } = cropFrames(l);
     s = { id, l0: l, F, I, drag: null };

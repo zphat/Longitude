@@ -211,7 +211,7 @@ export function magicTool(kit) {
       const now = store.get(layer.id);
       if (!now || now.type !== "image") return;
       store.patch(layer.id, { mask: id }, { label: "Magic eraser" });
-      if (store.selection.length !== 1 || store.selection[0] !== layer.id) store.select([layer.id]);
+      if (store.selection.length !== 1 || store.selection[0] !== layer.id) store.select([layer.id], { deep: true });
     } catch (err) {
       console.error(err);
       ctx.ui?.toast?.(err?.message || "That did not work.", { kind: "error" });
