@@ -334,6 +334,16 @@ Deno.test("prefs: two windows never write over each other's settings", () => {
     map.set("longitude.prefs.v1", JSON.stringify({ later: 1 }));
     one.flush();
     assert.deepEqual(stored(), { later: 1 });
+    // Neither does saving what is already saved: it could undo a save made
+    // in another window at that moment.
+    let writes = 0;
+    localStorage.setItem = (k, v) => (writes++, map.set(k, String(v)));
+    one.set("later", 1);
+    one.flush();
+    assert.equal(writes, 0);
+    one.set("later", 2);
+    one.flush();
+    assert.equal(writes, 1);
   } finally {
     if (had) Object.defineProperty(globalThis, "localStorage", had);
     else delete globalThis.localStorage;

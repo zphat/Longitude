@@ -210,7 +210,10 @@ export function createPrefs(events) {
       else delete next[key];
     }
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+      // Nothing new, nothing written: a write on top of what another window
+      // is saving at this very moment would undo it.
+      const text = JSON.stringify(next);
+      if (text !== localStorage.getItem(PREFS_KEY)) localStorage.setItem(PREFS_KEY, text);
       changed.clear();
     } catch {}
   };
