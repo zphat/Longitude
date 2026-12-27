@@ -133,21 +133,104 @@ function moveTogether(units, unit, solve, others = []) {
   }
 }
 
-// Bigger words (k times), pushed aside when they would cover other words.
-function growClear(l, k, units, doc) {
-  const unit = units.get(l.id);
-  const { box } = unit;
-  const w = (box.r - box.l) * k;
-  const hgt = (box.b - box.t) * k;
-  const cy = (box.t + box.b) / 2;
-  const left = l.align === "left" ? box.l : l.align === "right" ? box.r - w : (box.l + box.r - w) / 2;
-  const grown = { l: left, r: left + w, t: cy - hgt / 2, b: cy + hgt / 2 };
-  const all = [...new Set(units.values())].filter((o) => o !== unit);
-  const covers = (b) => all.find((o) => overlap(b, o.box) > overlap(box, o.box) + 1);
-  const hit = covers(grown);
-  const m = hit && moveOff(grown, hit.box, doc);
-  const by = m && !covers(place(grown, shift(grown, m))) ? m : null;
-  return (x) => ({ ...grow(x, k), ...(by ? { x: x.x + by.x, y: x.y + by.y } : {}) });
+// How far apart two boxes have to go when they grow j and k times around their
+// own points a.x, a.y and b.x, b.y, so the gap between them grows with them:
+// [times the distance across, times the distance down]. Only the side on which
+// they are apart counts, so lines above each other stay where they are across.
+function spreadOf(a, j, b, k) {
+  const along = (lo, hi, at) => {
+    const [p, m, q, n] = a[at] <= b[at] ? [a, j, b, k] : [b, k, a, j];
+    const d = q[at] - p[at];
+    const [x, y] = [p.box[hi] - p[at], q[at] - q.box[lo]];
+    return { gap: d - x - y, by: d > 1 ? (x * m + y * n + (d - x - y) * Math.min(m, n)) / d : 1 };
+  };
+  const across = along("l", "r", "x");
+  const down = along("t", "b", "y");
+  const most = Math.max(j, k);
+  return across.gap > down.gap ? [Math.min(most, across.by), 1] : [1, Math.min(most, down.by)];
+}
+
+// Small words made readable (size: the font size to reach), as fixes by layer
+// id. Lines that would grow into each other grow as one block and move apart,
+// so they keep their order and their gaps. When the block has no room it grows
+// as far as it can, and it steps aside when it would cover other words.
+const WORTH = 1.04; // growing less than this is not worth a fix
+function growPlans(small, size, units, doc, inner) {
+  const [w, hgt] = [doc.width * 0.94, doc.height * 0.94];
+  // A line grows from the edge it is aligned to.
+  const edge = (align, b) => (align === "left" ? b.l : align === "right" ? b.r : (b.l + b.r) / 2);
+  const lines = small.map((l) => {
+    const { box } = units.get(l.id);
+    return { l, box, x: edge(l.align, box), y: (box.t + box.b) / 2 };
+  });
+  // The moves that take these lines to a font size.
+  const grown = (list, to) => {
+    const ks = list.map(({ l }) => Math.max(1, Math.min(to / l.size, w / l.w, hgt / l.h)));
+    const s = [1, 1];
+    for (let i = 1; i < list.length; i++) {
+      for (let j = 0; j < i; j++) spreadOf(list[i], ks[i], list[j], ks[j]).forEach((v, n) => (s[n] = Math.max(s[n], v)));
+    }
+    const box = join(list.map((o) => o.box));
+    const cx = edge(list.every((o) => o.l.align === list[0].l.align) ? list[0].l.align : "center", box);
+    const cy = (box.t + box.b) / 2;
+    return list.map((o, i) => ({ k: ks[i], cx: o.x, cy: o.y, x: (o.x - cx) * (s[0] - 1), y: (o.y - cy) * (s[1] - 1) }));
+  };
+  const boxAt = (list, moves) => join(list.map((o, i) => place(o.box, moves[i])));
+  const by = (moves, d) => moves.map((m) => ({ ...m, x: m.x + d.x, y: m.y + d.y }));
+  const block = (list) => {
+    let moves = grown(list, size);
+    if (list.length === 1) return { list, moves };
+    const fits = (b) => b.r - b.l <= w && b.b - b.t <= hgt;
+    if (!fits(boxAt(list, moves))) {
+      let lo = Math.min(...list.map((o) => o.l.size));
+      for (let hi = size, i = 0; i < 8; i++) {
+        const mid = (lo + hi) / 2;
+        if (fits(boxAt(list, grown(list, mid)))) lo = mid;
+        else hi = mid;
+      }
+      moves = grown(list, Math.floor(lo));
+    }
+    // A block that was well inside the picture stays inside.
+    const old = join(list.map((o) => o.box));
+    const back = overlap(old, inner) > area(old) - 1 && moveInto(boxAt(list, moves), inner);
+    return { list, moves: back ? by(moves, back) : moves };
+  };
+  // Do these lines, moved, cover more of another box than they did?
+  const covers = (list, moves, box, move) => list.some((o, i) => overlap(place(o.box, moves[i]), move ? place(box, move) : box) > overlap(o.box, box) + 1);
+  const meet = (a, moves, b) => b.list.some((o, i) => covers(a.list, moves, o.box, b.moves[i]));
+  const worth = (b) => b.moves.some((m) => m.k > WORTH);
+
+  let blocks = lines.map((o) => block([o])).filter(worth);
+  for (let i = 0; i < blocks.length; i++) {
+    const j = blocks.findIndex((o, n) => n !== i && meet(blocks[i], blocks[i].moves, o));
+    if (j < 0) continue;
+    const both = block([...blocks[i].list, ...blocks[j].list]);
+    blocks = [both, ...blocks.filter((_, n) => n !== i && n !== j)];
+    i = -1; // the bigger block may reach others
+  }
+
+  const plans = new Map();
+  const growing = new Set(blocks.flatMap((b) => b.list.map((o) => units.get(o.l.id))));
+  const still = [...new Set(units.values())].filter((u) => !growing.has(u));
+  for (const b of blocks) {
+    if (!worth(b)) continue;
+    const hitAt = (moves) => {
+      const u = still.find((x) => covers(b.list, moves, x.box));
+      if (u) return u.box;
+      const o = blocks.find((x) => x !== b && meet(b, moves, x));
+      return o && boxAt(o.list, o.moves);
+    };
+    const hit = hitAt(b.moves);
+    const off = hit && moveOff(boxAt(b.list, b.moves), hit, doc);
+    if (off && !hitAt(by(b.moves, off))) b.moves = by(b.moves, off);
+    const moves = new Map(b.list.map((o, i) => [o.l.id, b.moves[i]]));
+    const patch = (l) => {
+      const { k, x, y } = moves.get(l.id);
+      return { ...(k > 1.005 ? grow(l, k) : {}), ...(x || y ? { x: l.x + x, y: l.y + y } : {}) };
+    };
+    for (const id of moves.keys()) plans.set(id, { label: moves.size > 1 ? "Make them bigger" : "Make it bigger", undo: "Bigger text", layers: [...moves.keys()], patch });
+  }
+  return plans;
 }
 
 const quote = (l) => {
@@ -198,19 +281,22 @@ export function checkLayout(doc, preset = null) {
     return f && { label, undo: "Move text", ...f };
   };
 
+  const min = (READABLE * doc.width) / SEEN_AT;
+  const small = listed ? texts.filter((l) => l.size < min) : [];
+  // Making only the words of a group bigger would break it.
+  const bigger = growPlans(small.filter((l) => !l.locked && !l.group), Math.ceil(min), units, doc, inner);
+
   for (const l of texts) {
     const box = wordsBox(l);
     const kind = kinds.get(l.id);
-    const min = (READABLE * doc.width) / SEEN_AT;
-    if (listed && l.size < min) {
-      const k = Math.min(min / l.size, (doc.width * 0.94) / l.w, (doc.height * 0.94) / l.h);
+    if (small.includes(l)) {
       out.push({
         id: "small",
         level: "fix",
         layer: l.id,
         title: `${quote(l)} is too small`,
         text: "Nobody can read it in a list or on a phone.",
-        fix: k > 1.04 && !l.locked && !l.group ? { label: "Make it bigger", undo: "Bigger text", layers: [l.id], patch: growClear(l, k, units, doc) } : null,
+        fix: bigger.get(l.id) || null,
       });
     }
     if (kind === "cut") {

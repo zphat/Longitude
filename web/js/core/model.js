@@ -69,6 +69,7 @@ export const DEFAULTS = {
     outline: { on: false, color: "#ffffff", width: 14 },
     filters: [],
     slot: "", // "photo" | "person" | "logo": how a new picture fits the box; with no asset it shows as an empty slot
+    parked: false, // hidden by a layout that had no place for it: the next layout may show it again
   },
   text: {
     w: 400,
@@ -433,6 +434,7 @@ function fixType(out, raw) {
     case "image": {
       out.asset = typeof raw.asset === "string" && ASSET_RE.test(raw.asset) ? raw.asset : "";
       out.mask = typeof raw.mask === "string" && ASSET_RE.test(raw.mask) ? raw.mask : null;
+      if (!out.hidden) out.parked = false;
       const c = out.crop;
       c.w = Math.max(0.001, Math.min(c.w, 1 - c.x));
       c.h = Math.max(0.001, Math.min(c.h, 1 - c.y));

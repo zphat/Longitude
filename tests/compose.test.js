@@ -10,7 +10,7 @@ import { emptySlots, fitPicture, isEmptySlot, slotCrop } from "../web/js/editor/
 import { normalizeKit } from "../web/js/app/kit.js";
 import { enhanceFrom, useLayout } from "../web/js/features/compose.js";
 import { Store } from "../web/js/core/store.js";
-import { bringInto, checkContrast, checkLayout, contrast, moveInto, moveOff, rgbOf, settle } from "../web/js/features/check.js";
+import { applyFix, bringInto, checkContrast, checkLayout, contrast, fixAll, moveInto, moveOff, rgbOf, settle } from "../web/js/features/check.js";
 
 const doc = (layers, o = {}) => normalizeDoc({ ...createDoc({ width: 1280, height: 720, ...o }), layers });
 const text = (o) => createLayer("text", { text: "Hello", x: 400, y: 300, w: 400, h: 140, size: 120, ...o });
@@ -238,6 +238,49 @@ Deno.test("check: a fix never touches a locked layer, and moves a group as a who
   assert.equal(checkLayout(doc([text({ size: 30, w: 100, h: 36, group: "grp_1" })]))[0].fix, null);
 });
 
+// Small lines in a column, their boxes really measured.
+async function smallLines(n, gap, o = {}) {
+  const { installTextNormalizer } = await import("../web/js/core/textlayout.js");
+  const store = new Store(doc(Array.from({ length: n }, (_, i) => text({ id: `t${i}`, text: `Small line ${i + 1}`, x: 640, y: 300 + i * gap, size: 28, stroke: { on: false }, ...o }))));
+  installTextNormalizer(store);
+  const top = (l) => l.y - (l.size * 0.7) / 2;
+  const clear = () => store.doc.layers.every((l, i, all) => !i || top(l) - (top(all[i - 1]) + all[i - 1].size * 0.7) >= 0);
+  return { store, clear, ctx: { store, presets: null, assets: null, fonts: null } };
+}
+
+Deno.test("check: small lines close together grow as one block, at once or one by one", async (t) => {
+  const warn = console.warn;
+  console.warn = () => {}; // no canvas here, so the contrast check says it is skipped
+  await t.step("grow", growSteps);
+  console.warn = warn;
+});
+
+async function growSteps() {
+  for (const [n, gap] of [[2, 36], [3, 36], [3, 32], [5, 40]]) {
+    const a = await smallLines(n, gap);
+    assert.ok(a.clear(), "clear to begin with");
+    await fixAll(a.ctx);
+    assert.ok(a.store.doc.layers.every((l) => l.size >= 68), `${n} lines are readable`);
+    assert.ok(a.clear(), `${n} lines stay apart`);
+    assert.equal(a.store.doc.layers.map((l) => Math.round(l.x)).join(), Array(n).fill(640).join());
+    const b = await smallLines(n, gap);
+    applyFix(b.ctx, checkLayout(b.store.doc).find((i) => i.id === "small"));
+    assert.ok(b.clear(), `${n} lines, the first button only`);
+  }
+  // Lines of two sizes: each grows as much as it needs, no more.
+  const two = await smallLines(2, 44);
+  two.store.patch("t1", { size: 47 });
+  await fixAll(two.ctx);
+  assert.deepEqual(two.store.doc.layers.map((l) => l.size), [69, 69]);
+  assert.ok(two.clear());
+  // More than fits: as big as the picture allows, still apart, and it ends.
+  const many = await smallLines(9, 34, { y: undefined });
+  many.store.patch(many.store.doc.layers.map((l) => l.id), (l) => ({ y: 60 + Number(l.id.slice(1)) * 36 }));
+  await fixAll(many.ctx);
+  assert.ok(many.clear());
+  assert.ok(many.store.doc.layers.every((l) => l.size > 28));
+}
+
 Deno.test("check: the video length only counts where YouTube shows one", () => {
   const d = doc([text({ x: 1060, y: 640 })]);
   assert.deepEqual(ids(checkLayout(d, { group: "Spotify" })), []);
@@ -277,6 +320,31 @@ Deno.test("layouts: every photo is kept, mirrored ones stay mirrored", async () 
   assert.equal(by("off").hidden, true);
   assert.equal(c.store.doc.layers.filter((l) => l.asset === "ast_big").length, 1);
   assert.equal(c.said.length, 1);
+});
+
+Deno.test("layouts: a cutout goes to the person's place even when it is small, a logo stays on top", async () => {
+  const c = layoutCtx([photo({ id: "me", mask: "ast_mask", w: 180, h: 324 }), photo({ id: "logo", w: 180, h: 180 })]);
+  await useLayout(c, "big-reaction");
+  const by = (a) => c.store.doc.layers.find((l) => l.asset === `ast_${a}`);
+  assert.equal(by("me").slot, "person");
+  assert.ok(by("me").h > 400);
+  assert.equal(by("logo").w, 180);
+});
+
+Deno.test("layouts: a photo without a place comes back after a reload, one the user hid does not", async () => {
+  const c = layoutCtx([photo({ id: "one" }), photo({ id: "two" })]);
+  await useLayout(c, "type-poster");
+  const again = layoutCtx(JSON.parse(JSON.stringify(c.store.doc.layers)));
+  await useLayout(again, "versus");
+  assert.deepEqual(again.store.doc.layers.filter((l) => l.asset).map((l) => l.hidden), [false, false]);
+  // Shown and hidden by hand: from then on it is the user's choice.
+  const d = layoutCtx(JSON.parse(JSON.stringify(c.store.doc.layers)));
+  const id = d.store.doc.layers.find((l) => l.asset === "ast_one").id;
+  d.store.patch(id, { hidden: false });
+  d.store.patch(id, { hidden: true });
+  await useLayout(d, "versus");
+  assert.equal(d.store.doc.layers.find((l) => l.asset === "ast_one").hidden, true);
+  assert.equal(d.store.doc.layers.find((l) => l.asset === "ast_two").hidden, false);
 });
 
 Deno.test("layouts: replaced words are said, a layout's own are not", async () => {

@@ -936,6 +936,8 @@ export function openFeedPreview(ctx, { check = false } = {}) {
 
   // ---- the check
 
+  let fixing = false;
+
   async function runCheck() {
     const turn = ++checking;
     const issues = await checkDesign(ctx, live());
@@ -944,10 +946,17 @@ export function openFeedPreview(ctx, { check = false } = {}) {
     checkBtn.classList.toggle("found", fixes.length > 0);
     checkBtn.setLabel?.(fixes.length ? `Problems: ${fixes.length}` : "Check for problems");
     const redo = async (one) => {
-      if (one) applyFix(ctx, one);
-      else await fixAll(ctx);
-      if (sheet.closed) return;
-      await Promise.all([show(shown, { fresh: true }), runCheck()]);
+      // A second press would do the same fix twice: the list is not new yet.
+      if (fixing) return;
+      fixing = true;
+      try {
+        if (one) applyFix(ctx, one);
+        else await fixAll(ctx);
+        if (sheet.closed) return;
+        await Promise.all([show(shown, { fresh: true }), runCheck()]);
+      } finally {
+        fixing = false;
+      }
       // The button that was pressed is gone: keep the keyboard in the list.
       checkBox.querySelector(".tcheck-list .btn, .icon-btn")?.focus({ preventScroll: true });
     };

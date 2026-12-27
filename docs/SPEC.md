@@ -886,7 +886,9 @@ All of it loads on first use (`ui/ondemand.js`).
 
 - **Photo places.** An image layer with `slot: "photo" | "person"` and no
   `asset` is an empty place. It shows a button on the canvas, never exports,
-  and keeps its position when a picture goes in.
+  and keeps its position when a picture goes in. A picture a layout had no
+  place for is kept with `hidden: true, parked: true`; the next layout may use
+  it. Showing it clears the mark.
 - **Groups.** Layers that share a `group` id are selected and moved together;
   a double-click reaches one of them.
 - **Versions.** `doc.versions = { set, label }` ties designs that are takes on

@@ -269,12 +269,14 @@ export function insertFromKit(ctx, item) {
 
 // ---- layouts --------------------------------------------------------------------------------
 
-// Photos a layout had no place for: hidden, and first in line for the next one.
-const parked = new Set();
+// A logo or an emoji, not the subject. A cutout's box is only as big as the
+// person in it, so it counts as small much later than a photo does.
+const isLogo = (img, doc) => img.slot === "logo" || img.w * img.h < doc.width * doc.height * (img.mask ? 0.02 : 0.08);
 
 // Puts a layout on the open design. The pictures it already has go into the
 // places, biggest first. Small ones (a logo, an emoji) stay on top, and photos
-// without a place are kept as hidden layers. The words are the layout's own.
+// without a place are kept as hidden layers, marked as parked so the next
+// layout can use them. The words are the layout's own.
 export async function useLayout(ctx, id) {
   const { layoutDoc, layoutWords } = await import("../library/layouts.js");
   const doc = ctx.store.doc;
@@ -286,11 +288,11 @@ export async function useLayout(ctx, id) {
   const small = [];
   const left = [];
   for (const img of own) {
-    if (img.hidden && !parked.has(img.id)) {
+    if (img.hidden && !img.parked) {
       left.push(img);
       continue;
     }
-    const isSmall = img.slot === "logo" || img.w * img.h < doc.width * doc.height * 0.08;
+    const isSmall = isLogo(img, doc);
     // A cutout goes to a person's place first, a photo to a photo's.
     const want = isSmall ? "logo" : img.mask || img.slot === "person" ? "person" : "photo";
     let at = order.findIndex((s) => s.slot === want);
@@ -300,20 +302,18 @@ export async function useLayout(ctx, id) {
       continue;
     }
     const s = order.splice(at, 1)[0];
-    parked.delete(img.id);
     const box = { ...s };
     Object.assign(s, { asset: img.asset, ...fitPicture(box, img.natW, img.natH, {}), mask: img.mask, adjust: plain(img.adjust), filters: plain(img.filters), flipX: img.flipX, flipY: img.flipY });
     if (img.mask) Object.assign(s, { crop: plain(img.crop) }, fitCut(box, img));
   }
   // Only what was showing is news; layers the user had hidden stay as they were.
   const gone = left.filter((l) => !l.hidden).length;
-  for (const l of left) if (!l.hidden) parked.add(l.id);
   const stock = layoutWords();
   const typed = doc.layers.some((l) => l.type === "text" && !l.hidden && l.text.trim() && !stock.has(l.text));
   ctx.store.update(
     (d) => {
       d.background = next.background;
-      d.layers = [...next.layers, ...left.map((l) => ({ ...plain(l), hidden: true, group: "" })), ...small.map((l) => ({ ...plain(l), group: "" }))];
+      d.layers = [...next.layers, ...left.map((l) => ({ ...plain(l), parked: l.parked || !l.hidden, hidden: true, group: "" })), ...small.map((l) => ({ ...plain(l), group: "" }))];
     },
     { label: "Layout", selection: [] },
   );

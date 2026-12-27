@@ -73,6 +73,8 @@ export function mergeLayer(layer, props) {
     out ??= { ...layer };
     out[k] = v;
   }
+  // Shown again: hiding it is the user's choice from here on.
+  if (out?.parked && !out.hidden) out.parked = false;
   return out || layer;
 }
 

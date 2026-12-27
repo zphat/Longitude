@@ -292,14 +292,14 @@ function recheck() {
       if (!have.has(url)) keys.push(new Request(url));
     }
     const changed = [];
-    let whole = true; // false: a file could not be fetched, so nothing is staged
+    let whole = true; // false: a file could not be fetched, so nothing is staged (a file that is gone is an answer)
     for (let i = 0; i < keys.length; i += 6) {
       await Promise.all(
         keys.slice(i, i + 6).map(async (req) => {
           try {
             const old = await shell.match(req);
             const res = await fetch(req.url, { cache: "no-cache" });
-            if (res.status >= 500) whole = false;
+            if (!res.ok && res.status !== 404 && res.status !== 410) whole = false;
             if (!cacheable(res) || (old && (await sameBody(old, res)))) return;
             changed.push([req, res]);
           } catch {
