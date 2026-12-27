@@ -36,6 +36,7 @@ function readTheme() {
     accent: v("--accent", "#d1ff4a"),
     lineSoft: v("--line-soft", "rgba(48, 56, 61, 0.7)"),
     red: v("--red", "#ff8f98"),
+    muted: v("--muted", "#a4aca9"),
     font: v("--f-body", "Manrope, system-ui, sans-serif"),
     scheme: document.documentElement.dataset.scheme === "light" ? "light" : "dark",
   };
@@ -461,6 +462,17 @@ export function createStage(core) {
     if (S.overlays.grid) drawGrid(art, dpr);
     if (S.overlays.center) drawCenter(art, dpr);
     g.restore();
+
+    // Under the picture: what is drawn on top of it is not in the export.
+    if (S.overlays.safe && art.w > 420 * dpr && core.ctx.presets?.get?.(doc.preset)?.guides?.some((gd) => gd.kind === "badge")) {
+      g.save();
+      g.font = `500 ${12 * dpr}px ${theme.font}`;
+      g.textAlign = "right";
+      g.textBaseline = "top";
+      g.fillStyle = theme.muted;
+      g.fillText("The time and the bar are YouTube's, not part of your image", art.x + art.w, art.y + art.h + 10 * dpr);
+      g.restore();
+    }
 
     core.crop.drawCanvas(g);
 

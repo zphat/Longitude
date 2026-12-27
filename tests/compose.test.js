@@ -183,9 +183,11 @@ Deno.test("check: gray words on gray need an outline, outlined ones do not", () 
 Deno.test("home: the cards fill whole rows around the big one", async () => {
   const { startCells } = await import("../web/js/ui/home.js");
   for (const cols of [2, 3, 4, 5, 6, 7, 8]) {
-    const n = startCells(cols);
-    assert.ok(n >= 4, `${cols} columns`);
-    assert.equal((n + 4) % cols, 0, `${cols} columns`);
+    for (const roomy of [false, true]) {
+      const n = startCells(cols, roomy);
+      assert.ok(n >= 4, `${cols} columns`);
+      assert.equal((n + 4) % cols, 0, `${cols} columns`);
+    }
   }
 });
 

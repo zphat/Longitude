@@ -709,7 +709,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
       applyScheme();
     },
   });
-  const checkBtn = button({ label: "Check design", icon: "search", kind: "ghost", tip: "Finds words that are too small, hidden or hard to read", onClick: () => showCheck(checkBox.hidden) });
+  const checkBtn = button({ label: "Check design", icon: "eye", kind: "ghost", tip: "Finds words that are too small, hidden or hard to read", onClick: () => showCheck(checkBox.hidden) });
   checkBtn.classList.add("tcheck-btn");
   const exportBtn = button({
     label: "Export",

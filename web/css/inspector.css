@@ -439,6 +439,12 @@
   margin-left: auto;
   white-space: nowrap;
 }
+.insp .icon-btn.insp-caps {
+  width: auto;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
 /* The words list: one field per text, as tall as its lines. */
 .insp .insp-word {
   height: auto;

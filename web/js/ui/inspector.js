@@ -1114,6 +1114,8 @@ function textSections(p) {
     (sp, k) => (k === "y" ? sp.iconToggle({ icon: "italic", tip: "Italic", get: (l) => l.italic, set: (b) => ({ italic: b }), undo: "Italic" }) : null)
   );
   const upper = p.iconToggle({ icon: "case-upper", tip: "Uppercase", get: (l) => l.uppercase, set: (b) => ({ uppercase: b }), undo: "Uppercase" });
+  upper.classList.add("insp-caps");
+  upper.replaceChildren("CAPS");
   const weight = p.dyn(
     () => {
       const info = fontInfo();
@@ -1191,21 +1193,21 @@ function textSections(p) {
   );
   out.push(sec(color, 11));
 
-  const stroke = p.section("text-stroke", "Stroke", { toggle: { get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Text stroke" } });
+  const stroke = p.section("text-stroke", "Outline", { toggle: { get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Text outline" } });
   stroke.body.append(
-    p.color({ get: (l) => l.stroke.color, set: (v) => ({ stroke: { color: v } }), tip: "Stroke color", undo: "Stroke color" }),
-    p.range("Width", { get: (l) => l.stroke.width, set: (v) => ({ stroke: { width: v } }), min: 0, max: 60, step: 1, unit: " px", undo: "Stroke width", def: 10 })
+    p.color({ get: (l) => l.stroke.color, set: (v) => ({ stroke: { color: v } }), tip: "Outline color", undo: "Outline color" }),
+    p.range("Width", { get: (l) => l.stroke.width, set: (v) => ({ stroke: { width: v } }), min: 0, max: 60, step: 1, unit: " px", undo: "Outline width", def: 10 })
   );
   out.push(sec(stroke, 12));
 
-  const stroke2 = p.section("text-stroke2", "Second stroke", { open: false, toggle: { get: (l) => l.stroke2.on, set: (b) => ({ stroke2: { on: b } }), undo: "Second stroke" } });
+  const stroke2 = p.section("text-stroke2", "Second outline", { open: false, toggle: { get: (l) => l.stroke2.on, set: (b) => ({ stroke2: { on: b } }), undo: "Second outline" } });
   stroke2.body.append(
     p.color({ get: (l) => l.stroke2.color, set: (v) => ({ stroke2: { color: v } }), tip: "Outline color", undo: "Outline color" }),
     p.range("Width", { get: (l) => l.stroke2.width, set: (v) => ({ stroke2: { width: v } }), min: 0, max: 60, step: 1, unit: " px", undo: "Outline width", def: 10 })
   );
   out.push(sec(stroke2, 13));
 
-  const pill = p.section("text-bg", "Background", { open: false, toggle: { get: (l) => l.bg.on, set: (b) => ({ bg: { on: b } }), undo: "Text background" } });
+  const pill = p.section("text-bg", "Box behind words", { open: false, toggle: { get: (l) => l.bg.on, set: (b) => ({ bg: { on: b } }), undo: "Text background" } });
   pill.body.append(
     p.color({ get: (l) => l.bg.color, set: (v) => ({ bg: { color: v } }), tip: "Background color", undo: "Background color" }),
     p.range("Opacity", { get: (l) => Math.round(l.bg.opacity * 100), set: (v) => ({ bg: { opacity: v / 100 } }), min: 0, max: 100, unit: "%", undo: "Background opacity", def: 100 }),
@@ -1303,7 +1305,7 @@ function modelLine(p, { again = false } = {}) {
     if (typeof ctx.ui?.menu === "function") ctx.ui.menu([...items, ...manage], { x: r.left, y: r.bottom + 6 });
     else items[(items.findIndex((i) => i.icon === "check") + 1) % items.length].run();
   });
-  const row = h("div", { class: "insp-model" }, h("span", { class: "insp-model-label" }, "Model"), pick, meta);
+  const row = h("div", { class: "insp-model" }, h("span", { class: "insp-model-label" }, "Method"), pick, meta);
   row.warm = () => {
     if (wanted) return;
     wanted = true;
@@ -1552,7 +1554,7 @@ function imageSections(p) {
     return out;
   }
 
-  const cut = p.section("image-bg", "Background");
+  const cut = p.section("image-bg", "Cutout");
   const state = () => {
     const ls = p.layers();
     const running = ls.some((l) => !!bgJob(ctx, l.id));
@@ -1611,8 +1613,8 @@ function imageSections(p) {
   // One click each; every one is a normal edit you can undo or tune.
   const quick = p.section("image-quick", "Quick looks");
   quick.body.append(
-    grid2(p.cmd("image.enhance", { label: "Enhance", icon: "wand", tip: "Better light and color, tunable under Adjust" }), p.cmd("image.blur-bg", { label: "Blur back", icon: "blur", tip: "Blur everything behind the subject" })),
-    grid2(p.cmd("image.text-behind", { label: "Text behind", icon: "text-behind", tip: "Words between the subject and the background" }), p.cmd("image.split", { label: "Split", icon: "layers", tip: "Subject and background as two layers" })),
+    grid2(p.cmd("image.enhance", { label: "Enhance", icon: "wand", tip: "Better light and color, tunable under Adjust" }), p.cmd("image.blur-bg", { label: "Blur behind", icon: "blur", tip: "Blur everything behind the subject" })),
+    grid2(p.cmd("image.text-behind", { label: "Text behind", icon: "text-behind", tip: "Words between the subject and the background" }), p.cmd("image.split", { label: "Split layers", icon: "layers", tip: "Subject and background as two layers" })),
   );
   out.push(sec(quick, 11.5));
 
@@ -1770,10 +1772,10 @@ function shapeSections(p) {
   );
   out.push(sec(fill, 11));
 
-  const stroke = p.section("shape-stroke", "Stroke", { toggle: { get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Stroke" } });
+  const stroke = p.section("shape-stroke", "Outline", { toggle: { get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Outline" } });
   stroke.body.append(
-    p.color({ get: (l) => l.stroke.color, set: (v) => ({ stroke: { color: v } }), tip: "Stroke color", undo: "Stroke color" }),
-    p.range("Width", { get: (l) => l.stroke.width, set: (v) => ({ stroke: { width: v } }), min: 1, max: 60, unit: " px", undo: "Stroke width", def: 8 }),
+    p.color({ get: (l) => l.stroke.color, set: (v) => ({ stroke: { color: v } }), tip: "Outline color", undo: "Outline color" }),
+    p.range("Width", { get: (l) => l.stroke.width, set: (v) => ({ stroke: { width: v } }), min: 1, max: 60, unit: " px", undo: "Outline width", def: 8 }),
     p.toggleRow("Dashed", { get: (l) => l.stroke.dash, set: (b) => ({ stroke: { dash: b } }), undo: "Dashed stroke" })
   );
   out.push(sec(stroke, 12));
@@ -2051,8 +2053,8 @@ function wordsSection(p) {
     p.dyn(
       () => texts().map((l) => l.id).sort().join(),
       (sp) =>
-        texts().map((l) => {
-          const el = h("textarea", { class: "insp-name insp-word", rows: 1, "aria-label": `Words of ${l.name || "text"}`, spellcheck: "true" });
+        texts().map((l, i) => {
+          const el = h("textarea", { class: "insp-name insp-word", rows: 1, "aria-label": `Words ${i + 1}`, spellcheck: "true" });
           const fit = () => (el.rows = Math.min(4, el.value.split("\n").length));
           const upd = () => {
             const now = ctx.store.get(l.id);
@@ -2327,12 +2329,12 @@ function registerCommands(ctx) {
   });
   reg({
     id: "text.stroke",
-    title: "Text stroke",
+    title: "Text outline",
     group: "Text",
     icon: "ins-stroke",
-    keywords: "outline border edge",
+    keywords: "stroke border edge",
     when: () => of("text").length > 0,
-    run: (c) => toggleNested(c, "text", "stroke", "Text stroke"),
+    run: (c) => toggleNested(c, "text", "stroke", "Text outline"),
   });
   reg({
     id: "text.uppercase",

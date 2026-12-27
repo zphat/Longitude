@@ -77,7 +77,7 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
   layer's edges and center. When something is centered you get a full-length
   lime line and a "Center" label. Hold Ctrl to move freely.
 - **Text that reads at thumbnail size.** Live font previews, size, color or
-  gradient, stroke and stroke color, a second outline, shadow, glow, a
+  gradient, outline (stroke) and its color, a second outline, shadow, glow, a
   background pill, curve, letter spacing and line height. Edit the text right
   on the canvas. Ready-made text looks (Shift T), and Copy style / Paste style
   to match one layer to another.

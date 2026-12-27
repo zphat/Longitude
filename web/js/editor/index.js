@@ -94,23 +94,21 @@ export function createEditor(ctx, { host } = {}) {
       const parts = isMac ? [...label] : label.split("+");
       return parts.map((p) => h("kbd", null, p));
     };
-    const btn = h("button", { type: "button", class: "btn ghost ed-hint-btn" }, h("span", null, "Choose images"));
+    const btn = h("button", { type: "button", class: "btn primary ed-hint-btn" }, h("span", null, "Choose images"));
     btn.addEventListener("click", () => importer.pick());
     btn.addEventListener("pointerdown", (e) => e.stopPropagation());
     const more = h("button", { type: "button", class: "btn ghost ed-hint-btn" }, h("span", null, "Browse layouts"));
     more.addEventListener("click", () => ctx.commands.run("library.layouts"));
     more.addEventListener("pointerdown", (e) => e.stopPropagation());
-    const guide = h("p", { class: "ed-hint-guide", hidden: true }, "The time badge and bar show what YouTube covers. They are not part of your image.");
     const el = h(
       "div",
       { class: "ed-hint", "aria-hidden": "true" },
       h("div", { class: "ed-hint-mark" }, svg("svg", { viewBox: "0 0 24 24", class: "i lg" }, svg("path", { d: "M16 5h6M19 2v6M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" }), svg("path", { d: "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" }), svg("circle", { cx: "9", cy: "9", r: "2" }))),
       h("p", { class: "ed-hint-text" }, "Drop images, paste with ", h("span", { class: "ed-hint-keys" }, kbd("Mod+V")), ", or press ", h("span", { class: "ed-hint-keys" }, h("kbd", null, "T")), " for text"),
       h("div", { class: "ed-hint-actions" }, btn, more),
-      guide,
     );
 
-    return { el, btn, guide };
+    return { el, btn };
   }
 
   // ---- state ----------------------------------------------------------------------
@@ -291,7 +289,6 @@ export function createEditor(ctx, { host } = {}) {
   function updateHint() {
     const show = store.doc.layers.length === 0 && !isHomeOpen();
     hint.el.classList.toggle("on", show);
-    hint.guide.hidden = !(state.overlays.safe && store.doc.preset === "yt-thumb");
     hint.el.classList.toggle("light", backgroundLightness(store.doc.background) > 0.62);
     hint.el.setAttribute("aria-hidden", show ? "false" : "true");
   }

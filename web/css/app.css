@@ -137,6 +137,12 @@ body.ui-hidden {
   overscroll-behavior: contain;
 }
 
+.layers-auto .layers-host {
+  height: auto;
+  min-height: 160px;
+  max-height: var(--layers-h, 260px);
+}
+
 .panel-splitter {
   position: relative;
   flex: none;
@@ -720,6 +726,19 @@ body.ui-hidden .zoombar {
   width: 30px;
   height: 32px;
   border-radius: 8px;
+}
+.zoom-island .icon-btn.worded {
+  gap: 6px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 1199px) {
+  .zoom-island .icon-btn.worded span {
+    display: none;
+  }
 }
 .zoom-value {
   min-width: 58px;

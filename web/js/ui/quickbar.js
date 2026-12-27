@@ -35,7 +35,7 @@ export function screenBox(points) {
 // box: selection bounds in stage px; bar: { w, h }; view: { w, h }.
 // Above the box when it fits under the top chrome, else below it (clear of
 // the rotation knob), else inside the top of a very tall selection.
-export function placeQuickbar(box, bar, view, { gap = 12, below = 52, margin = 8, inset = {} } = {}) {
+export function placeQuickbar(box, bar, view, { gap = 12, below = 52, margin = 8, inset = {}, avoid = [] } = {}) {
   const ins = { top: 0, right: 0, bottom: 0, left: 0, ...inset };
   const minX = ins.left + margin;
   const maxX = view.w - ins.right - margin - bar.w;
@@ -51,6 +51,14 @@ export function placeQuickbar(box, bar, view, { gap = 12, below = 52, margin = 8
     if (y + bar.h > bottom) {
       y = clamp(box.t + gap, top, Math.max(top, bottom - bar.h));
       side = "inside";
+    }
+  } else if (avoid.length) {
+    // Above, unless that covers other words and the space below is free.
+    const covers = (at) => avoid.some((o) => o.l < x + bar.w && o.r > x && o.t < at + bar.h && o.b > at);
+    const under = box.b + below;
+    if (covers(y) && under + bar.h <= bottom && !covers(under)) {
+      y = under;
+      side = "below";
     }
   }
   const visible = box.r > ins.left && box.l < view.w - ins.right && box.b > ins.top && box.t < view.h - ins.bottom;
@@ -164,7 +172,7 @@ export function mountQuickbar(stageEl, ctx) {
         fontButton(p, { compact: true, placement: pickSide }),
         p.num("", { icon: "ins-size", tip: "Font size", undo: "Font size", get: (l) => l.size, set: (v) => ({ size: v }), min: 8, max: 1000, width: 78 }),
         p.swatchButton({ get: (l) => (l.gradient.on ? l.gradient.from : l.color), set: (v) => ({ color: v, gradient: { on: false } }), tip: "Text color", undo: "Text color", placement: pickSide }),
-        p.iconToggle({ icon: "ins-stroke", tip: "Stroke", get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Text stroke" })
+        p.iconToggle({ icon: "ins-stroke", tip: "Outline", get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Text outline" })
       );
     } else if (kind === "image" && layers.every((l) => !l.asset)) {
       const add = p.cmd("image.replace", { label: "Choose a photo", icon: "image-plus" });
@@ -229,6 +237,7 @@ export function mountQuickbar(stageEl, ctx) {
           return crop;
         })(),
         p.cmd("image.replace", { icon: "image-swap", tip: "Replace the picture" }),
+        iconButton({ icon: "pipette", tip: "Erase a color", kbd: ctx.commands?.keysLabel?.("tool.magic") || "M", size: "sm", onClick: () => ctx.commands?.run?.("tool.magic") }),
         p.iconToggle({ icon: "ins-outline", tip: "Sticker outline", get: (l) => l.outline.on, set: (b) => ({ outline: { on: b } }), undo: "Sticker outline" })
       );
     } else if (kind === "shape" && full) {
@@ -240,8 +249,8 @@ export function mountQuickbar(stageEl, ctx) {
         p.swatchButton({ get: (l) => (l.fill.on ? l.fill.color : null), initial: (l) => l.fill.color, set: (v) => ({ fill: { on: true, color: v } }), tip, undo: "Fill color", placement: pickSide });
       const width = p.num("", {
         icon: "ins-width",
-        tip: "Stroke width",
-        undo: "Stroke width",
+        tip: "Line width",
+        undo: "Line width",
         get: (l) => (l.stroke.on ? l.stroke.width : 0),
         set: (v) => (v > 0 ? { stroke: { on: true, width: v } } : { stroke: { on: false } }),
         // An outline-only shape at width 0 would vanish.
@@ -250,8 +259,8 @@ export function mountQuickbar(stageEl, ctx) {
         width: 72,
       });
       if (paint === "outline") parts.push(stroke("Color", layers.every((l) => l.shape === "ellipse") ? "Circle color" : "Outline color"), width);
-      else if (paint === "fill") parts.push(fill("Fill"), stroke("Stroke", "Stroke color"), width);
-      else parts.push(stroke("Stroke", "Stroke color"), fill("Add a fill"), width);
+      else if (paint === "fill") parts.push(fill("Fill"), stroke("Outline", "Outline color"), width);
+      else parts.push(stroke("Outline", "Outline color"), fill("Add a fill"), width);
     } else if (full && (kind === "arrow" || kind === "path")) {
       parts.push(
         p.swatchButton({ get: (l) => l.color, set: (v) => ({ color: v }), tip: "Color", undo: kind === "arrow" ? "Arrow color" : "Pen color", placement: pickSide }),
@@ -303,7 +312,14 @@ export function mountQuickbar(stageEl, ctx) {
     if (!sb) return false;
     const box = { l: sb.l - sr.left, t: sb.t - sr.top, r: sb.r - sr.left, b: sb.b - sr.top };
     insets ??= chromeInsets(stageEl, bar);
-    const pos = placeQuickbar(box, { w: bar.offsetWidth, h: bar.offsetHeight }, { w: sr.width, h: sr.height }, { inset: insets });
+    // The other words of the design, which the bar should not cover.
+    const picked = new Set(layers.map((l) => l.id));
+    const avoid = ctx.store.doc.layers
+      .filter((l) => l.type === "text" && !l.hidden && !picked.has(l.id))
+      .map((l) => screenBox(corners(l).map((c) => ctx.editor.docToScreen(c))))
+      .filter(Boolean)
+      .map((b) => ({ l: b.l - sr.left, t: b.t - sr.top, r: b.r - sr.left, b: b.b - sr.top }));
+    const pos = placeQuickbar(box, { w: bar.offsetWidth, h: bar.offsetHeight }, { w: sr.width, h: sr.height }, { inset: insets, avoid });
     side = pos.side;
     bar.dataset.side = pos.side;
     bar.style.transform = `translate(${pos.x}px, ${pos.y}px)`;

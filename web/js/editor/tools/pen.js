@@ -8,10 +8,19 @@ import { svg } from "../../ui/dom.js";
 import { createLayer } from "../../core/model.js";
 import { refitPoints, arrowGeometry, fromLocal } from "../../core/geometry.js";
 import { freehandSpine } from "../../core/render.js";
-import { recognize, resample, totalTurn } from "../recognize.js";
+import { resample, totalTurn } from "../strokepoints.js";
 import { arrowLayer } from "./arrow.js";
 
 const RAD = Math.PI / 180;
+
+// The shape recognizer arrives with the first use of the pen.
+let recognize = null;
+let recognizing = null;
+const loadRecognizer = () =>
+  (recognizing ||= import("../recognize.js").then(
+    (m) => (recognize = m.recognize),
+    () => (recognizing = null),
+  ));
 const HOLD_MS = 450;
 const STILL_PX = 4;
 const UNSNAP_PX = 14;
@@ -210,6 +219,7 @@ export function penTool(kit) {
     sticky: true,
 
     activate(api) {
+      loadRecognizer();
       api.setCursor("crosshair");
       if (!hinted) {
         hinted = true;
@@ -370,6 +380,11 @@ export function penTool(kit) {
 
   function onHold(api) {
     if (!stroke || stroke.snapped || stroke.pts.length < 3) return;
+    if (!recognize) {
+      const waiting = stroke;
+      loadRecognizer().then(() => recognize && stroke === waiting && onHold(api));
+      return;
+    }
     const zoom = Number(api.zoom) || 1;
     const result = recognize(stroke.pts, { minLength: 30 / zoom, minConfidence: 0.55 });
     if (!result.kind) return;

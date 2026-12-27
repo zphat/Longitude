@@ -31,7 +31,7 @@ Deno.test("Export waits for the Save dialog before closing and saying Saved", as
 Deno.test("Save a copy says Saved only once the file is written", async () => {
   const fn = body(await read("ui/commands-core.js"), "async function saveCopy(");
   assert.match(fn, /await exporter\.download\(blob, name\)\) === false\) return/);
-  assert.ok(fn.indexOf("=== false) return") < fn.indexOf("Saved the project file"));
+  assert.ok(fn.indexOf("=== false) return") < fn.indexOf("Saved a copy"));
 });
 
 Deno.test("Quick tools keep their buttons busy until the dialog closes", async () => {

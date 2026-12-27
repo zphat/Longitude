@@ -397,8 +397,7 @@ function simpleRow(title, sub, ...extra) {
 
 function generalTab(ctx, env) {
   const el = h("div", { class: "set-stack" });
-  el.append(themeGroup(ctx, env), canvasGroup(ctx, env));
-  if (ctx.bg?.providers) el.append(bgPointer(ctx, env));
+  el.append(themeGroup(ctx, env));
   // The desktop app registers the update check (app/desktop.js); a browser has none.
   if (ctx.commands?.get?.("app.check-updates")) el.append(updatesGroup(ctx, env));
   el.append(storageGroup(ctx, env));
@@ -433,27 +432,6 @@ function updatesGroup(ctx, env) {
       h("div", { class: "set-row toggle-row" }, label, sw),
       h("div", { class: "set-row" }, h("div", { class: "set-row-main" }, h("div", { class: "set-row-title" }, "Look now"), h("div", { class: "set-row-sub" }, "Your designs never leave this computer.")), now),
     ),
-  );
-}
-
-// Where background removal stands, with the way to its own tab.
-function bgPointer(ctx, env) {
-  const sub = h("div", { class: "set-row-sub" });
-  const paint = () => {
-    const s = ctx.bg.status?.();
-    const p = ctx.bg.providers.get(ctx.bg.defaultProvider);
-    const words = s && ctx.bg.describe ? ctx.bg.describe(s) : null;
-    const state = !s ? "" : s.kind !== "ml" ? "no download" : s.state === "checking" ? "" : words.label.toLowerCase();
-    sub.textContent = [p ? shortName(p.label) : "", state].filter(Boolean).join(", ");
-  };
-  paint();
-  env.d(ctx.on("bg-model", (s) => s?.id === ctx.bg.defaultProvider && paint()));
-  env.d(ctx.on("prefs", ({ key } = {}) => key === "bgProvider" && paint()));
-  const open = button({ label: "Manage", kind: "ghost", onClick: () => env.show("background") });
-  return group(
-    "Background removal",
-    null,
-    h("div", { class: "set-list plain" }, h("div", { class: "set-row" }, h("div", { class: "set-row-main" }, h("div", { class: "set-row-title" }, "Default model"), sub), open)),
   );
 }
 
@@ -499,38 +477,6 @@ function themeGroup(ctx, env) {
     reachable();
   }));
   return group("Theme", "Themes color Longitude itself, never your designs.", grid);
-}
-
-const CANVAS_PREFS = [
-  { key: "snap", fallback: true, label: "Snap to guides", text: "Layers pull to the center, the edges and other layers while you drag. Hold Ctrl to move freely." },
-  { key: "safeZones", fallback: true, overlay: "safe", label: "Safe zones", text: "Shows what YouTube and Spotify cover, like the video length badge." },
-  { key: "grid", fallback: false, overlay: "grid", label: "Rule-of-thirds grid", text: "Splits the canvas in thirds, for placing faces and big text." },
-];
-
-function canvasGroup(ctx, env) {
-  const rows = new Map();
-  const list = h("div", { class: "set-list plain" });
-  for (const p of CANVAS_PREFS) {
-    const sw = toggle({
-      value: !!ctx.prefs.get(p.key, p.fallback),
-      tip: p.label,
-      onChange: (on) => {
-        ctx.prefs.set(p.key, on);
-        if (p.overlay) ctx.editor?.setOverlay?.(p.overlay, on);
-        if (p.key === "snap" && ctx.editor && "snapEnabled" in ctx.editor) ctx.editor.snapEnabled = on;
-        ctx.editor?.requestRender?.();
-      },
-    });
-    const label = h("div", { class: "set-row-main" }, h("div", { class: "set-row-title" }, p.label), h("div", { class: "set-row-sub" }, p.text));
-    label.addEventListener("click", () => sw.click());
-    rows.set(p.key, { sw, p });
-    list.append(h("div", { class: "set-row toggle-row" }, label, sw));
-  }
-  env.d(ctx.on("prefs", ({ key, value } = {}) => {
-    const r = rows.get(key);
-    if (r) r.sw.value = value === undefined ? r.p.fallback : !!value;
-  }));
-  return group("Canvas", "These stay on or off until you change them, here or under the canvas.", list);
 }
 
 const shortName = (label) => String(label || "").replace(/\s*\(.*\)\s*$/, "") || "Model";

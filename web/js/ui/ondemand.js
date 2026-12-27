@@ -271,6 +271,8 @@ export const ON_DEMAND = [
   "../library/adapt.js",
   "../library/emoji.js",
   "../app/kit.js",
+  "../app/desktop.js",
+  "../editor/recognize.js",
 ].map((p) => new URL(p, import.meta.url).href);
 
 // The service worker serves these from one cache that every tab shares, and

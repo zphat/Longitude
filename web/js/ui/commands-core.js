@@ -208,7 +208,7 @@ export function connectWindows(ctx) {
           kind: "warn",
           id: "two-windows",
           timeout: 0,
-          action: { label: "Save project file", run: () => ctx.commands.run("file.save-copy") },
+          action: { label: "Save a copy", run: () => ctx.commands.run("file.save-copy") },
         });
       }
     }
@@ -691,8 +691,10 @@ function cycleTheme(ctx, args) {
   ctx.ui.toast?.(`Theme: ${t.name}`, { id: "theme", timeout: 1600 });
 }
 
-async function saveCopy(ctx) {
-  const doc = ctx.store.doc;
+// The open design, or any stored one (Home's menu).
+export async function saveCopy(ctx, id) {
+  const doc = !id || (session.open && ctx.store.doc.id === id) ? ctx.store.doc : await ctx.projects.load(id);
+  if (!doc) return void ctx.ui.toast?.("That design is not here any more.", { kind: "warn" });
   const blob = await exportProject(doc, ctx.assets, ctx.fonts);
   const name = projectFileName(doc);
   // The desktop app saves through its Save dialog (compress.js download()), even
@@ -708,7 +710,7 @@ async function saveCopy(ctx) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
-  ctx.ui.toast?.(`Saved the project file ${name}`, { kind: "ok" });
+  ctx.ui.toast?.(`Saved a copy: ${name}. Drop it on Longitude to open it.`, { kind: "ok" });
 }
 
 function toggleOverlay(ctx, pref, overlay, fallback, label) {
@@ -789,13 +791,13 @@ export function registerCoreCommands(ctx) {
       ctx.ui.toast?.(ctx.assets?.persistent === false ? notKept : ctx.desktop ? "Saved" : "Saved in this browser", {
         kind: ctx.assets?.persistent === false ? "warn" : "ok",
         id: "save",
-        action: { label: "Save project file", run: () => ctx.commands.run("file.save-copy") },
+        action: { label: "Save a copy", run: () => ctx.commands.run("file.save-copy") },
       });
     },
   });
   reg({
     id: "file.save-copy",
-    title: "Save project file (.longitude)",
+    title: "Save a copy (.longitude)",
     group: "File",
     icon: "save",
     keys: ["Mod+Shift+S"],

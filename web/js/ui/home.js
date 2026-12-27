@@ -11,7 +11,7 @@ import { loadLayoutCards, loadCompose } from "./ondemand.js";
 import { keysLabel } from "../app/context.js";
 import { kbdNodes } from "./menus.js";
 import { foreignModal } from "./keyboard.js";
-import { session, openFiles, newDesign, openStoredDesign, duplicateDesign, deleteDesign, renameDesign, pickFiles, OPEN_ACCEPT } from "./commands-core.js";
+import { session, openFiles, newDesign, openStoredDesign, duplicateDesign, deleteDesign, renameDesign, pickFiles, OPEN_ACCEPT, saveCopy } from "./commands-core.js";
 
 // ---- pure helpers -------------------------------------------------------------------
 
@@ -97,7 +97,7 @@ const START_SIZES = [
 ];
 const LEAD_CELLS = 4; // the first layout takes two columns and two rows
 // Rows of cards before "All layouts", by columns: always full rows.
-export const startCells = (cols) => cols * (cols >= 4 ? 2 : cols === 3 ? 3 : 4) - LEAD_CELLS;
+export const startCells = (cols, roomy = false) => cols * (cols >= 4 ? (roomy ? 3 : 2) : cols === 3 ? 3 : 4) - LEAD_CELLS;
 const START_MAX = 12;
 
 // The "Get background removal ready" card: its prefs key and how long "Not now" hides it.
@@ -301,7 +301,8 @@ export function mountHome(ctx, el = document.getElementById("home")) {
   let layoutCount = 0;
   function fitStart() {
     const cols = getComputedStyle(startGrid).gridTemplateColumns.split(" ").length;
-    const room = 1 + startCells(cols);
+    // With no designs yet the layouts have the page to themselves.
+    const room = 1 + startCells(cols, recentSection.hidden && startGrid.dataset.shape !== "tall");
     const cards = startGrid.children;
     for (let i = 0; i < cards.length; i++) cards[i].hidden = !allLayouts && i >= room;
     moreLayouts.hidden = !layoutCount || cards.length <= room;
@@ -568,9 +569,9 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     showAll = !showAll;
     renderRecent(recentCache);
   });
-  const storageNote = h("p", { class: "home-note", hidden: true }, icon("alert-triangle", { size: "sm" }), h("span", null, "This browser is not keeping data for this site, so designs last until you close the tab. Save a project file of each one to keep it."));
+  const storageNote = h("p", { class: "home-note", hidden: true }, icon("alert-triangle", { size: "sm" }), h("span", null, "This browser is not keeping data for this site, so designs last until you close the tab. Save a copy of each one to keep it."));
   // Where the designs live, next to the designs.
-  const keepNote = h("span", { class: "home-keep", hidden: true, "data-tip": "Save a project file (Ctrl Shift S) of any design you want to keep for good", "data-tip-place": "bottom" }, "Kept in this browser. Clearing its data deletes them.");
+  const keepNote = h("span", { class: "home-keep", hidden: true }, "Kept in this browser only. To be safe, save a copy from a design's menu.");
   const recentSection = h("section", { class: "home-recent", hidden: true }, h("div", { class: "home-row-head" }, h("h2", { class: "home-h", id: "home-recent-h" }, "Recent"), keepNote, recentMore), recentGrid);
   gridNav(recentGrid, ".recent-open");
 
@@ -584,6 +585,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
         { label: isCurrent ? "Back to this design" : "Open", icon: "folder-open", run: () => go(openStoredDesign(ctx, p.id)) },
         { label: "Rename", icon: "edit", kbd: "F2", run: () => go(rename(p)) },
         { label: "Duplicate", icon: "copy-plus", run: () => go(duplicate(p)) },
+        { label: "Save a copy to this computer", icon: "save", run: () => go(saveCopy(ctx, p.id)) },
         "-",
         { label: "Delete", icon: "trash", kbd: "Del", danger: true, run: () => go(remove(p)) },
       ],
@@ -622,7 +624,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
       ),
     );
     main.addEventListener("click", () => go(openStoredDesign(ctx, p.id)));
-    const more = h("button", { type: "button", class: "icon-btn sm recent-menu", "data-tip": "Rename, duplicate or delete", "aria-label": `More for ${p.name}`, "aria-haspopup": "menu" }, icon("more-horizontal", { size: "sm" }));
+    const more = h("button", { type: "button", class: "icon-btn sm recent-menu", "data-tip": "Rename, duplicate, save a copy or delete", "aria-label": `More for ${p.name}`, "aria-haspopup": "menu" }, icon("more-horizontal", { size: "sm" }));
     more.addEventListener("click", (e) => {
       e.stopPropagation();
       cardMenu(p, more);
@@ -697,6 +699,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     keepNote.hidden = !!ctx.desktop || !list.length || !storageNote.hidden || ctx.prefs.get("storageKept", true) !== false;
     recentCols = 0;
     fitRecent();
+    fitStart();
     if (focusedCard) {
       // The same design, or (it was deleted) the card that took its place.
       const cards = [...recentGrid.children].filter((c) => !c.hidden);

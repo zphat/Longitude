@@ -368,14 +368,6 @@ body:has(.toast-root .toast) .ed-status.on {
   gap: 4px;
   vertical-align: 1px;
 }
-.ed-hint .ed-hint-guide {
-  margin: 0;
-  font-size: 12px;
-  opacity: 0.72;
-}
-.ed-hint.small .ed-hint-guide {
-  display: none;
-}
 .ed-hint-actions {
   display: flex;
   flex-wrap: wrap;
@@ -384,16 +376,18 @@ body:has(.toast-root .toast) .ed-status.on {
 }
 .ed-hint .ed-hint-btn {
   pointer-events: none;
+  min-height: 32px;
+  padding: 6px 16px;
+}
+.ed-hint .ed-hint-btn.ghost {
   color: inherit;
   border-color: currentColor;
   border-color: color-mix(in srgb, currentColor 32%, transparent);
-  min-height: 32px;
-  padding: 6px 16px;
 }
 .ed-hint.on .ed-hint-btn {
   pointer-events: auto;
 }
-.ed-hint .ed-hint-btn:hover {
+.ed-hint .ed-hint-btn.ghost:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
 .ed-hint.small {

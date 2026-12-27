@@ -72,6 +72,7 @@ const PRECACHE = [
   "js/editor/importer.js",
   "js/editor/index.js",
   "js/editor/recognize.js",
+  "js/editor/strokepoints.js",
   "js/editor/selection.js",
   "js/editor/slots.js",
   "js/editor/snapping.js",

@@ -469,6 +469,8 @@ export function mountShell(ctx, regions = {}) {
     redoBtn.setAttribute("aria-label", redoBtn.dataset.tip);
     previewBtn.disabled = !enabled("view.feed-preview");
     exportBtn.disabled = !enabled("file.export");
+    // Nothing on the canvas yet: "Choose images" leads.
+    exportBtn.classList.toggle("primary", !!ctx.store?.doc?.layers.length);
   }
 
   function pulse(el) {
@@ -547,7 +549,7 @@ export function mountShell(ctx, regions = {}) {
     const cur = ctx.themes?.current?.()?.id;
     const tools = [cmdItem("tools.compress", "Compress an image"), cmdItem("tools.remove-bg", "Remove a background", "remove-bg"), cmdItem("tools.convert", "Resize or convert")].filter(Boolean);
     // A project file, not an image: its own icon and the extension beside it.
-    const saveFile = cmdItem("file.save-copy", "Save project file", "save");
+    const saveFile = cmdItem("file.save-copy", "Save a copy", "save");
     if (saveFile) saveFile.hint = ".longitude";
     ctx.ui.menu(
       [
@@ -721,17 +723,9 @@ export function mountShell(ctx, regions = {}) {
     }
   }
 
-  function relevant(id) {
-    const tool = currentTool();
-    if (tool === id) return true;
-    // With the panel open its Background section has these two.
-    if (panelShown()) return false;
-    const cmdId = `tool.${id}`;
-    if (ctx.commands.get(cmdId)) return ctx.commands.enabled(cmdId);
-    const sel = ctx.store?.selected?.() || [];
-    if (sel.length !== 1 || sel[0].type !== "image") return false;
-    return id === "refine" ? !!sel[0].mask : true;
-  }
+  // The rail keeps the same tools whatever is selected. The two cutout tools
+  // (from the panel, the floating bar or a key) show while one is in use.
+  const relevant = (id) => currentTool() === id;
 
   let contextGroup = null;
   let contextKey = "";
@@ -800,9 +794,9 @@ export function mountShell(ctx, regions = {}) {
 
   const zoomValue = h("button", { type: "button", class: "zoom-value num", "data-tip": "Zoom level", "aria-label": "Zoom level", "aria-haspopup": "menu" }, "100%");
   zoomValue.addEventListener("click", () => openZoomMenu(zoomValue));
-  const safeBtn = cmdButton("view.safe-zones", "safe-zone", "Safe zones");
-  const snapBtn = cmdButton("view.snapping", "magnet", "Snapping");
-  const gridBtn = cmdButton("view.grid", "grid", "Grid");
+  const safeBtn = cmdButton("view.safe-zones", "safe-zone", "Shows what YouTube and Spotify cover");
+  const snapBtn = cmdButton("view.snapping", "magnet", "Pull to the center, edges and other layers. Hold Ctrl to move freely");
+  const gridBtn = cmdButton("view.grid", "grid", "Split the canvas in thirds");
   const zoomIsland = h(
     "div",
     { class: "island zoom-island" },
@@ -815,7 +809,10 @@ export function mountShell(ctx, regions = {}) {
     snapBtn,
     gridBtn,
   );
-  for (const b of [safeBtn, snapBtn, gridBtn]) b.classList.add("sm");
+  for (const [b, word] of [[safeBtn, "Safe zones"], [snapBtn, "Snap"], [gridBtn, "Grid"]]) {
+    b.classList.add("sm", "worded");
+    b.append(h("span", null, word));
+  }
   clear(zoombar).append(zoomIsland);
 
   function paintZoom(z = ctx.editor?.zoom) {
@@ -858,6 +855,8 @@ export function mountShell(ctx, regions = {}) {
   const wantedLayersH = () => ctx.prefs.get("layersHeight", undefined) ?? defaultLayersH();
   function setLayersHeight(px, save = false) {
     if (!panel) return;
+    // Until someone sizes it, the list is only as tall as its rows.
+    panel.classList.toggle("layers-auto", !save && !splitter?.classList.contains("dragging") && ctx.prefs.get("layersHeight", undefined) === undefined);
     const max = Math.max(140, panel.clientHeight - 160);
     const v = Math.round(Math.max(120, Math.min(max, px)));
     panel.style.setProperty("--layers-h", `${v}px`);
@@ -964,7 +963,6 @@ export function mountShell(ctx, regions = {}) {
   applyNarrow();
 
   ctx.on("shell:toggle-panel", () => togglePanel());
-  ctx.on("panel", () => paintContext());
 
   ctx.on("shell:toggle-ui", () => {
     const hidden = body.classList.toggle("ui-hidden");

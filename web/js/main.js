@@ -47,7 +47,6 @@ import {
   rescueIsNewer,
 } from "./ui/commands-core.js";
 import { h } from "./ui/dom.js";
-import { installDesktop, isDesktop } from "./app/desktop.js";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -444,7 +443,12 @@ async function boot() {
   attempt("Windows", () => connectWindows(ctx));
   // The desktop app (docs/DESKTOP.md): Save dialogs, files from its command
   // line, links in the default browser, the daily update check. Null in a browser.
-  const desktop = attempt("Desktop app", () => installDesktop(ctx, { openFiles: (files) => openFiles(ctx, files, { fresh: true }), flush: flushBriefly, preload: loadCompress }));
+  const isDesktop = !!(globalThis.__TAURI__ || globalThis.__TAURI_INTERNALS__);
+  const desktop = isDesktop
+    ? await attemptAsync("Desktop app", async () =>
+        (await import("./app/desktop.js")).installDesktop(ctx, { openFiles: (files) => openFiles(ctx, files, { fresh: true }), flush: flushBriefly, preload: loadCompress }),
+      )
+    : null;
 
   // Files handed over by the operating system ("Open with Longitude"). The
   // consumer is set before the last design reopens so a launch with files
@@ -497,7 +501,7 @@ async function boot() {
   // Old images nothing uses any more.
   setTimeout(() => Promise.resolve(collectGarbage(ctx)).catch(() => {}), 20000);
   // The desktop app's files are inside the program: no offline cache to keep.
-  if (!isDesktop()) {
+  if (!isDesktop) {
     if (document.readyState === "complete") serviceWorker(ctx);
     else addEventListener("load", () => serviceWorker(ctx), { once: true });
   }
@@ -530,7 +534,7 @@ function wireAutosave(ctx, shell) {
       kind: "error",
       timeout: 0,
       id: "save-error",
-      action: { label: "Save project file", run: () => ctx.commands.run("file.save-copy") },
+      action: { label: "Save a copy", run: () => ctx.commands.run("file.save-copy") },
     });
   };
   const autosave = createAutosave({ store: ctx.store, projects: ctx.projects, assets: ctx.assets, fonts: ctx.fonts, onSaved, onError });

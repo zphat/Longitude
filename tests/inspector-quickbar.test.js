@@ -64,3 +64,12 @@ Deno.test("placeQuickbar: a view narrower than the bar centers it", () => {
   const p = placeQuickbar({ l: 10, t: 300, r: 50, b: 400 }, BAR, { w: 200, h: 800 });
   assert.equal(p.x, -20);
 });
+
+Deno.test("placeQuickbar: goes below rather than over other words", () => {
+  const box = { l: 400, t: 300, r: 600, b: 400 };
+  const words = { l: 380, t: 200, r: 620, b: 295 };
+  assert.equal(placeQuickbar(box, BAR, VIEW, { avoid: [words] }).side, "below");
+  assert.equal(placeQuickbar(box, BAR, VIEW, { avoid: [{ l: 900, t: 200, r: 1000, b: 295 }] }).side, "above");
+  // Words on both sides: above, as always.
+  assert.equal(placeQuickbar(box, BAR, VIEW, { avoid: [words, { l: 380, t: 440, r: 620, b: 520 }] }).side, "above");
+});

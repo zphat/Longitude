@@ -284,7 +284,7 @@ Cross-area requests, by the area that asked:
   `pending`.
 - `main.js` "reopen the stored version" on a conflict: `openStoredDesign`
   returns early for the open id and this window holds its lock, so it needs
-  its own path. The toast offers Save project file.
+  its own path. The toast offers Save a copy.
 - A frozen `doc` for mods in dev mode: documented as read-only instead.
 - inspector `FALLBACK_ICONS` `remove-bg`: harmless (`ensureIcons` skips names
   that exist); left.
@@ -332,7 +332,7 @@ Cross-area requests, by the area that asked:
 9. Undo from the top bar right after a refine stroke or a magic click undoes
    that stroke, not the step before it.
 10. Two windows on one design: save in one, the other shows the new toast
-    with Save project file, and its next save shows the conflict message.
+    with Save a copy, and its next save shows the conflict message.
 11. `?safe`: the toast, Settings > Mods lists every mod with the safe-mode
     note; turn one off, Restart normally, it stays off.
 12. Open a `.longitude` file with a broken image entry: the warning toast.

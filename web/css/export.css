@@ -1368,6 +1368,7 @@
 /* The label lines up with Title and Channel, the track with their fields. */
 .fp-distance .ctl-slider {
   gap: 4px;
+  padding: 0;
 }
 .fp-distance .ctl-line {
   height: 16px;
