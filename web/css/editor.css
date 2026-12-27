@@ -368,7 +368,15 @@ body:has(.toast-root .toast) .ed-status.on {
   gap: 4px;
   vertical-align: 1px;
 }
-.ed-hint .ed-hint-actions {
+.ed-hint .ed-hint-guide {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.72;
+}
+.ed-hint.small .ed-hint-guide {
+  display: none;
+}
+.ed-hint-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

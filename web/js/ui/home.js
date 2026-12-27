@@ -95,7 +95,10 @@ const START_SIZES = [
   ["sp-podcast", "Podcast cover"],
   ["square", "Square post"],
 ];
-const START_CARDS = 7; // layouts shown before "More layouts"
+const LEAD_CELLS = 4; // the first layout takes two columns and two rows
+// Rows of cards before "All layouts", by columns: always full rows.
+export const startCells = (cols) => cols * (cols >= 4 ? 2 : cols === 3 ? 3 : 4) - LEAD_CELLS;
+const START_MAX = 12;
 
 // The "Get background removal ready" card: its prefs key and how long "Not now" hides it.
 const BG_CARD_PREF = "bgReadyCard";
@@ -200,6 +203,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
   let allLayouts = false;
   let startTurn = 0;
   const startGrid = h("div", { class: "start-grid" });
+  const blankBtn = () => startGrid.querySelector(".start-blank");
   const startTabs = h("div", { class: "start-tabs" });
   const allSizes = h("button", { type: "button", class: "btn ghost start-all", "aria-haspopup": "dialog" }, h("span", null, "All sizes"), icon("chevron-down", { size: "sm" }));
   allSizes.addEventListener("click", () =>
@@ -214,10 +218,11 @@ export function mountHome(ctx, el = document.getElementById("home")) {
       },
     }),
   );
-  const moreLayouts = h("button", { type: "button", class: "btn ghost start-more", hidden: true });
+  const moreText = h("span");
+  const moreLayouts = h("button", { type: "button", class: "btn start-more", hidden: true }, moreText, icon("chevron-down", { size: "sm" }));
   moreLayouts.addEventListener("click", () => {
     allLayouts = !allLayouts;
-    renderStart();
+    fitStart();
   });
   const startSection = h("section", { class: "home-start", "aria-labelledby": "home-start-h" }, h("div", { class: "home-row-head" }, h("h2", { class: "home-h", id: "home-start-h" }, "Start new"), startTabs, allSizes), startGrid, moreLayouts);
 
@@ -263,30 +268,47 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     const { width, height, id: preset } = size;
     const focused = startGrid.contains(document.activeElement);
     startGrid.dataset.shape = ratio > 1.2 ? "wide" : ratio < 0.8 ? "tall" : "square";
-    const hold = Array.from({ length: START_CARDS }, () => h("span", { class: "start-card start-hold", "aria-hidden": "true" }, h("span", { class: "start-art", style: { aspectRatio: `${width} / ${height}` } }), h("span", { class: "start-name" }, "\u00a0")));
+    const hold = Array.from({ length: START_MAX }, (_, i) => h("span", { class: ["start-card start-hold", !i && "start-lead"], "aria-hidden": "true" }, h("span", { class: "start-art", style: { aspectRatio: `${width} / ${height}` } }), h("span", { class: "start-name" }, "\u00a0")));
     const blank = blankCard();
-    startGrid.replaceChildren(blank, ...hold);
+    startGrid.replaceChildren(hold[0], blank, ...hold.slice(1));
+    fitStart();
     if (focused) blank.focus({ preventScroll: true });
     if (!isOpen) return;
     loadLayoutCards().then(
       ({ layoutCards }) => {
         if (turn !== startTurn) return;
-        const cards = layoutCards(ctx, width, height, {
-          side: Math.round(260 * Math.min(2, globalThis.devicePixelRatio || 1) * (ratio < 1 ? 1.2 : 1)),
-          onPick: (def) => go(loadCompose().then((m) => m.startFromLayout(ctx, def.id, { preset }))),
-        });
-        moreLayouts.hidden = cards.length <= START_CARDS;
-        moreLayouts.textContent = allLayouts ? "Fewer layouts" : `All ${cards.length} layouts`;
-        for (const c of cards) c.classList.add("start-card");
-        startGrid.replaceChildren(startGrid.firstChild, ...(allLayouts ? cards : cards.slice(0, START_CARDS)));
+        const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+        const side = Math.round(260 * dpr * (ratio < 1 ? 1.2 : 1));
+        const onPick = (def) => go(loadCompose().then((m) => m.startFromLayout(ctx, def.id, { preset })));
+        const [lead] = layoutCards(ctx, width, height, { side: side * 2, limit: 1, onPick });
+        const cards = layoutCards(ctx, width, height, { side, skip: 1, onPick });
+        lead.classList.add("start-lead");
+        lead.append(h("span", { class: "btn primary start-go", "aria-hidden": "true" }, "Start with this"));
+        layoutCount = cards.length + 1;
+        for (const c of [lead, ...cards]) c.classList.add("start-card");
+        startGrid.replaceChildren(lead, blank, ...cards);
+        fitStart();
       },
       (err) => {
         console.error("The layouts could not load.", err);
-        if (turn === startTurn) startGrid.replaceChildren(startGrid.firstChild);
+        if (turn === startTurn) startGrid.replaceChildren(blank);
       },
     );
   }
-  gridNav(startGrid, "button.start-card");
+  gridNav(startGrid, "button.start-card:not([hidden])");
+
+  // Full rows only, until "All layouts" is open.
+  let layoutCount = 0;
+  function fitStart() {
+    const cols = getComputedStyle(startGrid).gridTemplateColumns.split(" ").length;
+    const room = 1 + startCells(cols);
+    const cards = startGrid.children;
+    for (let i = 0; i < cards.length; i++) cards[i].hidden = !allLayouts && i >= room;
+    moreLayouts.hidden = !layoutCount || cards.length <= room;
+    moreText.textContent = allLayouts ? "Fewer layouts" : `All ${layoutCount} layouts`;
+    moreLayouts.setAttribute("aria-expanded", String(allLayouts));
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => isOpen && fitStart()).observe(startGrid);
 
   // ---- quick tools
 
@@ -354,7 +376,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     const hadFocus = bgCard.contains(document.activeElement);
     bgCard.hidden = true;
     bgView = null;
-    if (hadFocus) (startGrid.firstChild || el).focus({ preventScroll: true });
+    if (hadFocus) (blankBtn() || el).focus({ preventScroll: true });
   }
 
   function bgStatus() {
@@ -496,6 +518,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
   );
 
   function paintDeskCard() {
+    paintBgTool();
     // One offer at a time.
     const show = bgCard.hidden && showDesktopCard({
       desktop: !!(ctx.desktop || document.documentElement.dataset.desktop),
@@ -503,7 +526,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
       designs: recentCache.length,
       pref: ctx.prefs.get(DESK_CARD_PREF, null),
     });
-    if (!show && deskCard.contains(document.activeElement)) (startGrid.firstChild || el).focus({ preventScroll: true });
+    if (!show && deskCard.contains(document.activeElement)) (blankBtn() || el).focus({ preventScroll: true });
     deskCard.hidden = !show;
   }
 
@@ -511,7 +534,8 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     const words = s && ctx.bg?.describe ? ctx.bg.describe(s) : null;
     const quiet = !words || s.kind !== "ml" || s.ready || s.state === "checking";
     bgToolStatus.textContent = quiet ? "" : words.short;
-    bgToolStatus.hidden = quiet;
+    // The card below already says it.
+    bgToolStatus.hidden = quiet || !bgCard.hidden;
     bgToolStatus.classList.toggle("busy", s?.state === "downloading");
   }
 
@@ -545,7 +569,9 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     renderRecent(recentCache);
   });
   const storageNote = h("p", { class: "home-note", hidden: true }, icon("alert-triangle", { size: "sm" }), h("span", null, "This browser is not keeping data for this site, so designs last until you close the tab. Save a project file of each one to keep it."));
-  const recentSection = h("section", { class: "home-recent", hidden: true }, h("div", { class: "home-row-head" }, h("h2", { class: "home-h", id: "home-recent-h" }, "Recent"), recentMore), recentGrid);
+  // Where the designs live, next to the designs.
+  const keepNote = h("span", { class: "home-keep", hidden: true, "data-tip": "Save a project file (Ctrl Shift S) of any design you want to keep for good", "data-tip-place": "bottom" }, "Kept in this browser. Clearing its data deletes them.");
+  const recentSection = h("section", { class: "home-recent", hidden: true }, h("div", { class: "home-row-head" }, h("h2", { class: "home-h", id: "home-recent-h" }, "Recent"), keepNote, recentMore), recentGrid);
   gridNav(recentGrid, ".recent-open");
 
   // Rename, duplicate and delete live in one menu per card: the "more" button
@@ -675,7 +701,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
       // The same design, or (it was deleted) the card that took its place.
       const cards = [...recentGrid.children].filter((c) => !c.hidden);
       const card = cards.find((c) => c.dataset.id === focusedId) || cards[Math.min(focusedAt, cards.length - 1)];
-      (card?.querySelector(focusedMenu ? ".recent-menu" : ".recent-open") || startGrid.firstChild)?.focus({ preventScroll: true });
+      (card?.querySelector(focusedMenu ? ".recent-menu" : ".recent-open") || blankBtn())?.focus({ preventScroll: true });
     }
     applyFocus();
   }
@@ -719,11 +745,10 @@ export function mountHome(ctx, el = document.getElementById("home")) {
 
   // ---- layout
 
-  const keepNote = h("span", { class: "home-keep", hidden: true }, "Clearing this browser's data deletes designs, so save a project file of the ones you want to keep.");
   const footer = h(
     "footer",
     { class: "home-foot" },
-    h("span", null, icon("shield", { size: "sm" }), "Everything stays on this computer. No account, no uploads.", keepNote),
+    h("span", null, icon("shield", { size: "sm" }), "Everything stays on this computer. No account, no uploads."),
     h("span", { class: "muted" }, `Longitude ${ctx.version || ""} · open source`),
   );
 
@@ -817,7 +842,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
     if (!isOpen || !pendingFocus) return;
     const want = pendingFocus;
     pendingFocus = null;
-    const firstNew = startGrid.firstChild;
+    const firstNew = blankBtn();
     const target = want === "recent" ? recentGrid.querySelector(".recent-card:not([hidden]) .recent-open") || firstNew : firstNew;
     target?.focus({ preventScroll: true });
   }

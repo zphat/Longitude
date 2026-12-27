@@ -61,7 +61,7 @@ const BADGES = [
   { name: "Part 2", text: "PART 2", bg: "#ffffff", color: "#121416" },
   { name: "Ends today", text: "ENDS TODAY", bg: "#ffc56b", color: "#231503" },
   { name: "Update", text: "UPDATE", bg: "#1f5bff", color: "#ffffff" },
-  { name: "Not real", text: "NOT REAL", bg: "#121416", color: "#ff5a5f" },
+  { name: "Not real", text: "NOT REAL", bg: "#121416", color: "#ffffff" },
 ];
 
 function badge(W, H, b) {
@@ -213,12 +213,22 @@ function elementsTab(ctx, body) {
       b.addEventListener("click", () => insertShape(ctx, def.id));
       return b;
     }
-    return tile(def.label, art, () => insertShape(ctx, def.id));
+    const pic = h("canvas", { "aria-hidden": "true" });
+    const layer = createLayer("shape", { ...def.defaults, shape: def.id, x: 80, y: 60, w: 160, h: 120 });
+    renderToCanvas({ width: 160, height: 120, background: { kind: "color", color: "#c22a2a" }, layers: [layer] }, { scale: 1, assets: ctx.assets, fonts: ctx.fonts }).then(
+      (c) => {
+        pic.width = c.width;
+        pic.height = c.height;
+        pic.getContext("2d").drawImage(c, 0, 0);
+      },
+      () => {},
+    );
+    return tile(def.label, pic, () => insertShape(ctx, def.id));
   };
   const list = ctx.shapes.list();
   body.append(heading("Shapes"), h("div", { class: "lib-shapes" }, list.filter((s) => !s.cover).map(shapeTile)));
   body.append(
-    heading("Light and motion"),
+    heading("Fades and rays"),
     h(
       "div",
       { class: "lib-grid three" },
@@ -274,9 +284,10 @@ function elementsTab(ctx, body) {
 
 function kitTab(ctx, body) {
   const kit = readKit(ctx);
-  const save = h("button", { type: "button", class: "btn wide lib-add" }, icon("bookmark", { size: "sm" }), h("span", null, "Save what is selected"));
+  const saveText = h("span", null, "");
+  const save = h("button", { type: "button", class: "btn wide lib-add" }, icon("bookmark", { size: "sm" }), saveText);
   save.addEventListener("click", () => saveToKit(ctx));
-  const addFile = h("button", { type: "button", class: "btn ghost wide" }, icon("image-plus", { size: "sm" }), h("span", null, "Add a logo or picture"));
+  const addFile = h("button", { type: "button", class: "btn wide" }, icon("image-plus", { size: "sm" }), h("span", null, "Add a logo or picture"));
   const input = h("input", { type: "file", accept: "image/*,.svg", multiple: true, hidden: true });
   addFile.addEventListener("click", () => input.click());
   input.addEventListener("change", async () => {
@@ -292,7 +303,10 @@ function kitTab(ctx, body) {
     input.value = "";
   });
   const paint = () => {
-    save.disabled = !ctx.store.selection.length;
+    const sel = ctx.store.selected();
+    const kinds = new Set(sel.map((l) => (l.type === "text" ? "text look" : l.type === "image" ? "picture" : "color")));
+    save.disabled = !sel.length;
+    saveText.textContent = !sel.length ? "Select something to save it" : kinds.size > 1 ? "Save the selection" : `Save this ${[...kinds][0]}`;
   };
   paint();
   body.append(note("Logos, cutouts, text looks and colors you use again and again. They stay on this computer."), save, addFile, input);

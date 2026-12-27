@@ -276,6 +276,18 @@ kbd,
 .btn.primary:focus-visible:hover {
   box-shadow: var(--focus), 0 6px 22px -8px var(--accent-line);
 }
+/* The main thing to do in a panel, while the lime button is Export. */
+.btn.tint {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.btn.tint svg {
+  color: var(--accent);
+}
+.btn.tint:hover {
+  border-color: var(--accent);
+}
 .btn.ghost {
   background: transparent;
   border-color: transparent;

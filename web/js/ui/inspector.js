@@ -14,6 +14,7 @@ import { h, svg, disposer } from "./dom.js";
 import { slider, number, toggle, segmented, select, button, iconButton, swatch, field, section } from "./controls.js";
 import { icon, hasIcon, registerIcons } from "./icons.js";
 import { normalizeHex } from "../core/color.js";
+import { hasHoles } from "../editor/slots.js";
 import { openColorPicker, openFontPicker } from "./ondemand.js";
 import { BLEND_MODES, createLayer, deepEqual } from "../core/model.js";
 import { shapePreviewPath, shapeParams } from "../core/shapes.js";
@@ -1197,7 +1198,7 @@ function textSections(p) {
   );
   out.push(sec(stroke, 12));
 
-  const stroke2 = p.section("text-stroke2", "Outline 2", { open: false, toggle: { get: (l) => l.stroke2.on, set: (b) => ({ stroke2: { on: b } }), undo: "Second outline" } });
+  const stroke2 = p.section("text-stroke2", "Second stroke", { open: false, toggle: { get: (l) => l.stroke2.on, set: (b) => ({ stroke2: { on: b } }), undo: "Second stroke" } });
   stroke2.body.append(
     p.color({ get: (l) => l.stroke2.color, set: (v) => ({ stroke2: { color: v } }), tip: "Outline color", undo: "Outline color" }),
     p.range("Width", { get: (l) => l.stroke2.width, set: (v) => ({ stroke2: { width: v } }), min: 0, max: 60, step: 1, unit: " px", undo: "Outline width", def: 10 })
@@ -1353,7 +1354,7 @@ function cutoutBlock(sp, state) {
     const remove = sp.cmd("image.remove-bg", {
       label: layers.length > 1 ? `Remove ${layers.length} backgrounds` : "Remove background",
       icon: "remove-bg",
-      kind: "primary",
+      kind: "tint",
       wide: true,
       big: true,
     });
@@ -1384,6 +1385,7 @@ function cutoutBlock(sp, state) {
     const line = modelLine(sp);
     if (remove && line?.warm) onIntent(remove, line.warm);
     out.push(remove, line);
+    if (layers.every((l) => l.slot === "person" && !hasHoles(ctx.assets?.getImage?.(l.asset)))) out.unshift(note("This place is for a cutout: remove the background so only the person shows."));
   } else {
     out.push(sp.cmd("image.restore", { label: "Restore original", icon: "reset", wide: true }));
     // Masks made before trimming existed, or after Refine brought parts back.
@@ -1400,16 +1402,15 @@ function cutoutBlock(sp, state) {
 function toolsBlock(sp, tool) {
   const ctx = sp.ctx;
   const single = sp.ids.length === 1;
-  const masked = sp.layers().some((l) => l.mask);
   const magic = button({
-    label: tool === "magic" ? "Done" : "Magic eraser",
-    icon: "wand",
+    label: tool === "magic" ? "Done" : "Erase a color",
+    icon: "pipette",
     tip: "Click a color on the image to remove it",
     kbd: ctx.commands?.keysLabel?.("tool.magic") || "M",
     onClick: () => runTool(ctx, tool === "magic" ? "select" : "magic"),
   });
   const refine = button({
-    label: tool === "refine" ? "Done" : masked ? "Refine" : "Erase",
+    label: tool === "refine" ? "Done" : "Touch up",
     icon: "brush",
     tip: "Paint to erase or bring back parts of the image",
     kbd: ctx.commands?.keysLabel?.("tool.refine") || "E",
@@ -1544,7 +1545,7 @@ function imageSections(p) {
   if (p.layers().every((l) => !l.asset)) {
     const empty = p.section("image-slot", "Photo");
     const single = p.ids.length === 1;
-    const add = button({ label: "Choose a photo", icon: "image-plus", kind: "primary", wide: true, big: true, onClick: () => ctx.commands.run("image.replace") });
+    const add = button({ label: "Choose a photo", icon: "image-plus", kind: "tint", wide: true, big: true, onClick: () => ctx.commands.run("image.replace") });
     add.disabled = !single;
     empty.body.append(add, note("Or drop one on it, or paste. An empty place is left out of the exported image."));
     out.push(sec(empty, 10));
@@ -1575,20 +1576,7 @@ function imageSections(p) {
   out.push(sec(cut, 10));
 
   const frame = p.section("image-frame", "Frame");
-  const crop = button({
-    label: "Crop",
-    icon: "crop",
-    tip: "Crop the image",
-    kbd: ctx.commands?.keysLabel?.("image.crop") || "Enter",
-    onClick: () => {
-      if (ctx.commands?.get?.("image.crop")) ctx.commands.run("image.crop");
-      else ctx.editor?.startCrop?.(p.ids[0]);
-    },
-  });
-  p.onUpdate(() => (crop.disabled = p.ids.length !== 1));
-  crop.disabled = p.ids.length !== 1;
   frame.body.append(
-    grid2(crop, p.cmd("image.replace", { label: "Replace", icon: "image-swap", tip: "Swap the picture, keep its place and effects" })),
     field(
       "Shape",
       p.seg({
@@ -2049,67 +2037,60 @@ function matchingPreset(ctx, width, height, current) {
   return ctx.presets?.find?.(width, height)?.id ?? null;
 }
 
-function presetSelect(p) {
+// The words of the design, to type over without hunting for them on the canvas.
+const WORDS_MAX = 8;
+function wordsSection(p) {
   const ctx = p.ctx;
-  const el = h("select", { class: "ctl-select", "aria-label": "Size preset", "data-tip": "Size preset" });
-  const groups = ctx.presets?.groups?.() || [];
-  for (const g of groups) {
-    const items = g.presets.filter((pr) => !pr.custom);
-    if (!items.length) continue;
-    el.append(h("optgroup", { label: g.label }, items.map((pr) => h("option", { value: pr.id }, `${pr.label}  ·  ${pr.width} × ${pr.height}`))));
-  }
-  el.append(h("option", { value: "" }, "Custom size"));
-  const upd = () => {
-    const d = ctx.store.doc;
-    const pr = d.preset ? ctx.presets?.get?.(d.preset) : null;
-    el.value = pr && !pr.custom ? d.preset : "";
-  };
-  upd();
-  p.onUpdate(upd);
-  el.addEventListener("change", async () => {
-    const id = el.value;
-    if (!id) ctx.store.setDocProps({ preset: null }, { label: "Canvas preset" });
-    else {
-      const pr = ctx.presets.get(id);
-      await ctx.commands.run("canvas.resize", { preset: id, width: pr.width, height: pr.height });
-    }
-    p.update();
-  });
-  return el;
+  const texts = () =>
+    ctx.store.doc.layers
+      .filter((l) => l.type === "text" && !l.hidden && !l.locked)
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .slice(0, WORDS_MAX);
+  const s = p.section("canvas-words", "Words");
+  s.body.append(
+    p.dyn(
+      () => texts().map((l) => l.id).sort().join(),
+      (sp) =>
+        texts().map((l) => {
+          const el = h("textarea", { class: "insp-name insp-word", rows: 1, "aria-label": `Words of ${l.name || "text"}`, spellcheck: "true" });
+          const fit = () => (el.rows = Math.min(4, el.value.split("\n").length));
+          const upd = () => {
+            const now = ctx.store.get(l.id);
+            if (!now || document.activeElement === el) return;
+            el.value = now.text;
+            fit();
+          };
+          upd();
+          sp.onUpdate(upd);
+          el.addEventListener("focus", () => ctx.editor?.setHover?.(l.id));
+          el.addEventListener("blur", () => {
+            ctx.editor?.setHover?.(null);
+            upd();
+          });
+          el.addEventListener("input", () => {
+            fit();
+            // Emptied while typing: the old words stay until there are new ones.
+            if (el.value.trim()) ctx.store.patch([l.id], { text: el.value }, { label: "Edit text", coalesce: "words" });
+          });
+          el.addEventListener("keydown", (e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            el.blur();
+          });
+          return el;
+        }),
+    ),
+  );
+  const show = () => (s.el.hidden = !texts().length);
+  show();
+  p.onUpdate(show);
+  return s;
 }
 
 function canvasSections(p) {
   const ctx = p.ctx;
   const out = [];
-  const main = p.section("canvas", "Canvas");
-  const resize = (dim) => async (v) => {
-    const d = ctx.store.doc;
-    await ctx.commands.run("canvas.resize", { width: dim === "w" ? v : d.width, height: dim === "h" ? v : d.height });
-    p.update();
-  };
-  const w = p.num("W", { get: (d) => d.width, apply: resize("w"), live: false, min: 16, max: 8000, tip: "Canvas width", field: "canvas-width", decimals: 0 });
-  const hh = p.num("H", { get: (d) => d.height, apply: resize("h"), live: false, min: 16, max: 8000, tip: "Canvas height", field: "canvas-height", decimals: 0 });
-  const swap = iconButton({
-    icon: "arrow-right-left",
-    tip: "Swap width and height",
-    size: "sm",
-    onClick: async () => {
-      const d = ctx.store.doc;
-      await ctx.commands.run("canvas.resize", { width: d.height, height: d.width });
-      p.update();
-    },
-  });
-  const info = h("p", { class: "insp-note" });
-  const paintInfo = () => {
-    const d = ctx.store.doc;
-    const pr = d.preset ? ctx.presets?.get?.(d.preset) : null;
-    const ratio = aspectLabel(d.width, d.height);
-    info.textContent = pr && !pr.custom && pr.note ? pr.note : `${ratio}${ratio ? ". " : ""}Any size from 16 to 8000 px.`;
-  };
-  paintInfo();
-  p.onUpdate(paintInfo);
-  main.body.append(presetSelect(p), h("div", { class: "insp-wh linked" }, w, swap, hh), info);
-  out.push(sec(main, 10));
+  out.push(sec(wordsSection(p), 10));
 
   const bgSec = p.section("canvas-bg", "Background");
   const remember = () => {
@@ -2220,12 +2201,8 @@ async function askResizeMode(ctx) {
 }
 
 function focusCanvasSize(ctx) {
-  ctx.store.clearSelection();
   ctx.ui?.closeHome?.();
-  requestAnimationFrame(() => {
-    const input = document.querySelector('.insp [data-field="canvas-width"] input');
-    input?.focus();
-  });
+  ctx.ui?.openSizes?.({ copy: false });
 }
 
 export async function resizeCanvas(ctx, args = {}) {

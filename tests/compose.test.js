@@ -179,3 +179,22 @@ Deno.test("check: gray words on gray need an outline, outlined ones do not", () 
   const outlined = text({ color: "#8a8a8a", stroke: { on: true, color: "#000000", width: 10 } });
   assert.deepEqual(ids(checkContrast(doc([outlined]), data, w, h)), []);
 });
+
+Deno.test("home: the cards fill whole rows around the big one", async () => {
+  const { startCells } = await import("../web/js/ui/home.js");
+  for (const cols of [2, 3, 4, 5, 6, 7, 8]) {
+    const n = startCells(cols);
+    assert.ok(n >= 4, `${cols} columns`);
+    assert.equal((n + 4) % cols, 0, `${cols} columns`);
+  }
+});
+
+Deno.test("panelShown: narrow windows start closed, wide ones open", async () => {
+  const { panelShown } = await import("../web/js/ui/dom.js");
+  const body = (...c) => ({ classList: { contains: (x) => c.includes(x) } });
+  assert.equal(panelShown(body()), true);
+  assert.equal(panelShown(body("panel-hidden")), false);
+  assert.equal(panelShown(body("narrow")), false);
+  assert.equal(panelShown(body("narrow", "panel-open")), true);
+  assert.equal(panelShown(body("ui-hidden")), false);
+});

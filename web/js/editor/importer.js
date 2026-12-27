@@ -3,7 +3,7 @@
 // Images become image layers, .longitude files open as projects and font
 // files are added to the font list.
 
-import { h } from "../ui/dom.js";
+import { h, panelShown } from "../ui/dom.js";
 import { createLayer } from "../core/model.js";
 import { isProjectFile, importProject, importWarning } from "../core/project.js";
 import { emptySlots, isEmptySlot, fitPicture, hasHoles } from "./slots.js";
@@ -136,7 +136,7 @@ export function createImporter(core) {
     if (!store.selection.includes(id)) store.select([id], { deep: true });
     core.editor?.flash?.([id]);
     // A person's slot looks right once the background is gone: offer it.
-    if (l.slot === "person" && !cutout && ctx.commands.get("image.remove-bg")) {
+    if (l.slot === "person" && !cutout && !panelShown() && ctx.commands.get("image.remove-bg")) {
       toast("Photo added. Cut the person out?", {
         kind: "ok",
         id: "slot-cutout",

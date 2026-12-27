@@ -1363,8 +1363,24 @@
   width: 320px;
 }
 .fp-distance {
-  width: 230px;
-  padding-bottom: 2px;
+  width: 160px;
+}
+/* The label lines up with Title and Channel, the track with their fields. */
+.fp-distance .ctl-slider {
+  gap: 4px;
+}
+.fp-distance .ctl-line {
+  height: 16px;
+  min-height: 0;
+}
+.fp-distance .ctl-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fp-distance .ctl-range {
+  height: 32px;
 }
 .fp-notice {
   position: absolute;

@@ -1,9 +1,11 @@
 // Quick bar (SPEC 10): a small floating island above the selection (below it
 // when the selection is near the top) with the few controls people reach for
-// most. It hides while anything is being dragged or typed on the canvas and
+// most. With the side panel open it holds actions only (edit, crop, replace,
+// center, duplicate, delete), because the panel has the settings; with the
+// panel closed it carries the main settings too. It hides while anything is being dragged or typed on the canvas and
 // comes back where the selection ended up.
 
-import { h, disposer } from "./dom.js";
+import { h, disposer, panelShown } from "./dom.js";
 import { button, iconButton } from "./controls.js";
 import { corners } from "../core/geometry.js";
 import { Panel, fontButton, ensureIcons, trackBgJobs, bgJob, jobText, progressRing, removeHint } from "./inspector.js";
@@ -104,7 +106,7 @@ export function shapePaint(layers) {
 
 // The part of the bar's layout that depends on more than the selected ids.
 function layoutOf(layers) {
-  return kindOf(layers) === "shape" ? shapePaint(layers) : "";
+  return `${panelShown()}|${kindOf(layers) === "shape" ? shapePaint(layers) : ""}`;
 }
 
 function sep() {
@@ -150,7 +152,14 @@ export function mountQuickbar(stageEl, ctx) {
     };
     const kind = kindOf(layers);
     const parts = [];
-    if (kind === "text") {
+    const full = !panelShown();
+    const action = (id, opts) => {
+      const b = p.cmd(id, opts);
+      b.classList.add("qb-btn");
+      return b;
+    };
+    if (kind === "text" && layers.length === 1) parts.push(action("text.edit", { label: "Edit text", icon: "type", tip: "Change the words. Double-click works too" }));
+    if (kind === "text" && full) {
       parts.push(
         fontButton(p, { compact: true, placement: pickSide }),
         p.num("", { icon: "ins-size", tip: "Font size", undo: "Font size", get: (l) => l.size, set: (v) => ({ size: v }), min: 8, max: 1000, width: 78 }),
@@ -161,6 +170,10 @@ export function mountQuickbar(stageEl, ctx) {
       const add = p.cmd("image.replace", { label: "Choose a photo", icon: "image-plus" });
       add.classList.add("qb-btn", "qb-accent");
       parts.push(add);
+    } else if (kind === "image" && !full) {
+      const crop = action("image.crop", { label: "Crop", icon: "crop" });
+      crop.disabled = layers.length !== 1;
+      parts.push(crop, action("image.replace", { label: "Replace", icon: "image-swap", tip: "Swap the picture, keep its place and effects" }));
     } else if (kind === "image") {
       parts.push(
         p.dyn(
@@ -186,7 +199,7 @@ export function mountQuickbar(stageEl, ctx) {
               return h("span", { class: "qb-running" }, ring, text, cancel);
             }
             if (k === "mask") {
-              const b = button({ label: "Refine", icon: "brush", tip: "Paint to erase or bring back parts of the cutout", kbd: ctx.commands?.keysLabel?.("tool.refine") || "E", onClick: () => ctx.commands?.run?.("tool.refine") });
+              const b = button({ label: "Touch up", icon: "brush", tip: "Paint to erase or bring back parts of the cutout", kbd: ctx.commands?.keysLabel?.("tool.refine") || "E", onClick: () => ctx.commands?.run?.("tool.refine") });
               b.classList.add("qb-btn");
               b.disabled = sp.ids.length !== 1;
               return b;
@@ -218,7 +231,7 @@ export function mountQuickbar(stageEl, ctx) {
         p.cmd("image.replace", { icon: "image-swap", tip: "Replace the picture" }),
         p.iconToggle({ icon: "ins-outline", tip: "Sticker outline", get: (l) => l.outline.on, set: (b) => ({ outline: { on: b } }), undo: "Sticker outline" })
       );
-    } else if (kind === "shape") {
+    } else if (kind === "shape" && full) {
       const paint = shapePaint(layers);
       // An off paint opens the picker on its stored color, not white.
       const stroke = (tip, undo) =>
@@ -239,7 +252,7 @@ export function mountQuickbar(stageEl, ctx) {
       if (paint === "outline") parts.push(stroke("Color", layers.every((l) => l.shape === "ellipse") ? "Circle color" : "Outline color"), width);
       else if (paint === "fill") parts.push(fill("Fill"), stroke("Stroke", "Stroke color"), width);
       else parts.push(stroke("Stroke", "Stroke color"), fill("Add a fill"), width);
-    } else if (kind === "arrow" || kind === "path") {
+    } else if (full && (kind === "arrow" || kind === "path")) {
       parts.push(
         p.swatchButton({ get: (l) => l.color, set: (v) => ({ color: v }), tip: "Color", undo: kind === "arrow" ? "Arrow color" : "Pen color", placement: pickSide }),
         p.num("", { icon: "ins-width", tip: "Width", undo: "Width", get: (l) => l.width, set: (v) => ({ width: v }), min: 1, max: kind === "arrow" ? 60 : 80, width: 72 })
@@ -372,7 +385,7 @@ export function mountQuickbar(stageEl, ctx) {
     homeOpen = !!det?.open;
     refresh();
   }));
-  for (const type of ["tool", "mode", "bg-progress", "refine", "magic"]) d(ctx.on(type, () => queueMicrotask(refresh)));
+  for (const type of ["tool", "mode", "bg-progress", "refine", "magic", "panel"]) d(ctx.on(type, () => queueMicrotask(refresh)));
   for (const type of ["zoom", "view", "pan"]) d(ctx.on(type, queuePlace));
   if (ctx.fonts?.addEventListener) {
     const onFont = () => panel?.update();

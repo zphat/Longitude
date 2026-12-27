@@ -161,6 +161,9 @@ body.ui-hidden .library {
   height: 100%;
   object-fit: contain;
 }
+.lib-art {
+  overflow: hidden;
+}
 .lib-grid.three .lib-name {
   text-align: center;
 }

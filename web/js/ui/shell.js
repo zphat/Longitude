@@ -1,7 +1,7 @@
 // The floating chrome around the canvas: top bar islands, the tool rail, the
 // zoom island, the right panel's splitter and the responsive rules.
 
-import { h, svg, clear, drag } from "./dom.js";
+import { h, svg, clear, drag, panelShown } from "./dom.js";
 import { icon } from "./icons.js";
 import { iconButton, segmented } from "./controls.js";
 import { keysLabel } from "../app/context.js";
@@ -290,7 +290,7 @@ const RAIL_LIBRARY = {
   elements: { label: "Elements", icon: "shapes", cmd: "library.elements", tip: "Shapes, fades, badges and emoji" },
   kit: { label: "My kit", icon: "bookmark", cmd: "library.kit", tip: "Your logos, styles and colors" },
 };
-const RAIL_LABELS = { select: "Select", circle: "Circle", arrow: "Arrow", pen: "Pen", refine: "Refine", magic: "Magic" };
+const RAIL_LABELS = { select: "Select", circle: "Circle", arrow: "Arrow", pen: "Pen", refine: "Touch up", magic: "Erase" };
 const RAIL_KNOWN = new Set(["select", "hand", "text", "circle", "arrow", "pen", "rect", "ellipse", "refine", "magic"]);
 const CONTEXT_TOOLS = ["refine", "magic"];
 const SHAPE_SIZE = { rect: [0.56, 0.36], bubble: [0.5, 0.38] };
@@ -601,7 +601,7 @@ export function mountShell(ctx, regions = {}) {
       },
     });
   }
-  ctx.ui.openSizes = () => openCanvasSize(presetChip, { copy: true });
+  ctx.ui.openSizes = ({ copy = true } = {}) => openCanvasSize(presetChip, { copy });
 
   // ---- versions: A, B, + (only once a design has a second one)
 
@@ -724,6 +724,8 @@ export function mountShell(ctx, regions = {}) {
   function relevant(id) {
     const tool = currentTool();
     if (tool === id) return true;
+    // With the panel open its Background section has these two.
+    if (panelShown()) return false;
     const cmdId = `tool.${id}`;
     if (ctx.commands.get(cmdId)) return ctx.commands.enabled(cmdId);
     const sel = ctx.store?.selected?.() || [];
@@ -918,7 +920,7 @@ export function mountShell(ctx, regions = {}) {
   let tinyNoted = false;
 
   function panelVisible() {
-    return mqNarrow.matches ? body.classList.contains("panel-open") : !body.classList.contains("panel-hidden");
+    return panelShown(body);
   }
 
   function paintPanelBtn() {
@@ -962,6 +964,7 @@ export function mountShell(ctx, regions = {}) {
   applyNarrow();
 
   ctx.on("shell:toggle-panel", () => togglePanel());
+  ctx.on("panel", () => paintContext());
 
   ctx.on("shell:toggle-ui", () => {
     const hidden = body.classList.toggle("ui-hidden");

@@ -94,7 +94,7 @@ export function refineTool(kit) {
 
   const def = {
     id: "refine",
-    label: "Refine cutout",
+    label: "Touch up cutout",
     icon: "brush",
     key: "E",
     cursor: "none",

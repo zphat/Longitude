@@ -709,9 +709,18 @@ export function openFeedPreview(ctx, { check = false } = {}) {
       applyScheme();
     },
   });
-  const checkBtn = button({ label: "Check", icon: "check", kind: "ghost", tip: "What will not read at this size", onClick: () => showCheck(checkBox.hidden) });
+  const checkBtn = button({ label: "Check design", icon: "search", kind: "ghost", tip: "Finds words that are too small, hidden or hard to read", onClick: () => showCheck(checkBox.hidden) });
   checkBtn.classList.add("tcheck-btn");
-  const topRight = h("div", { class: "island fp-island fp-top-right" }, checkBtn, schemeSeg);
+  const exportBtn = button({
+    label: "Export",
+    icon: "download",
+    kind: "primary",
+    onClick: () => {
+      sheet.close();
+      ctx.ui.openExport?.();
+    },
+  });
+  const topRight = h("div", { class: "island fp-island fp-top-right" }, schemeSeg, checkBtn, exportBtn);
   const checkBox = h("section", { class: "island fp-island tcheck", "aria-label": "Thumbnail check", hidden: true });
   const versionHost = h("div", { class: "fp-versions" });
 
@@ -719,7 +728,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
   const titleInput = h("input", { type: "text", class: "fp-input wide", value: view.title, placeholder: FEED_DEFAULTS.title, "aria-label": "Video title", spellcheck: "true" });
   const channelInput = h("input", { type: "text", class: "fp-input", value: view.channel, placeholder: FEED_DEFAULTS.channel, "aria-label": "Channel name", spellcheck: "false" });
   const distance = slider({
-    label: "View from a distance",
+    label: "Distance",
     min: 1,
     max: 3,
     step: 0.1,
@@ -933,7 +942,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
     if (sheet.closed || turn !== checking) return;
     const fixes = issues.filter((i) => i.level === "fix");
     checkBtn.classList.toggle("found", fixes.length > 0);
-    checkBtn.setLabel?.(fixes.length ? `Check: ${fixes.length}` : "Check");
+    checkBtn.setLabel?.(fixes.length ? `Check design: ${fixes.length}` : "Check design");
     const redo = async (one) => {
       if (one) applyFix(ctx, one);
       else await fixAll(ctx);
@@ -965,7 +974,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
               ),
             ),
           )
-        : h("p", { class: "tcheck-ok" }, "Words are big enough, nothing is covered and the contrast is good."),
+        : h("p", { class: "tcheck-ok" }, "The words are big enough, easy to read, and nothing covers them."),
     );
   }
 

@@ -191,3 +191,10 @@ export function fieldOwnsCombo(combo, target = document.activeElement) {
   const plain = !/^(Mod|Ctrl|Alt)\+/.test(combo) && !/^F\d+$/.test(combo);
   return plain ? isTyping(target) : isTextEntry(target);
 }
+
+// Whether the side panel (settings and layers) is on screen (app.css).
+export function panelShown(body = globalThis.document?.body) {
+  const c = body?.classList;
+  if (!c || c.contains("ui-hidden")) return false;
+  return c.contains("narrow") ? c.contains("panel-open") : !c.contains("panel-hidden");
+}

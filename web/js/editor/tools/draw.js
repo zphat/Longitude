@@ -374,7 +374,7 @@ export function registerDrawTools(ctx, editor) {
     { id: "tool.pen", title: "Pen", keys: ["P"], icon: "pen", keywords: "draw freehand pencil sketch marker", run: setTool("pen") },
     {
       id: "tool.refine",
-      title: "Refine cutout",
+      title: "Touch up cutout",
       keys: ["E"],
       icon: "brush",
       keywords: "erase restore brush mask background",
@@ -383,7 +383,7 @@ export function registerDrawTools(ctx, editor) {
     },
     {
       id: "tool.magic",
-      title: "Magic eraser",
+      title: "Erase a color",
       keys: ["M"],
       icon: "wand",
       keywords: "remove color colors background flat erase",

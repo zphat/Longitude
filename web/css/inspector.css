@@ -439,6 +439,17 @@
   margin-left: auto;
   white-space: nowrap;
 }
+/* The words list: one field per text, as tall as its lines. */
+.insp .insp-word {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  line-height: 20px;
+  resize: none;
+}
+.insp .sec[hidden] {
+  display: none;
+}
 /* Remove background before the first use: "One-time 69 MB download" under the label. */
 .insp-remove-text {
   display: inline-flex;

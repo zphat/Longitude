@@ -121,6 +121,9 @@ body.ui-hidden {
 .inspector-host {
   flex: 1 1 auto;
   min-height: 0;
+  /* Fades out above the layers, so a row cut in half reads as "scroll". */
+  padding-bottom: 16px;
+  mask-image: linear-gradient(to top, transparent, #000 24px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1658,7 +1661,7 @@ input.palette-input::placeholder {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-right: -12px;
+  margin-right: -8px;
 }
 .home-hero {
   padding: 24px 0;
@@ -1698,19 +1701,40 @@ input.palette-input::placeholder {
 }
 .start-all {
   margin-left: auto;
+  margin-right: -8px;
   padding: 0 8px 0 12px;
   color: var(--muted);
 }
 .start-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 16px;
 }
 .start-grid[data-shape="square"] {
   grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
 }
 .start-grid[data-shape="tall"] {
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+/* The first layout, twice the size: where most people should begin. */
+.start-card.start-lead {
+  display: grid;
+  grid-area: span 2 / span 2;
+  grid-template: auto 1fr / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+.start-lead .start-art,
+.start-lead .lay-art {
+  grid-column: 1 / -1;
+}
+.start-card.start-lead .lay-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+.start-card[hidden] {
+  display: none;
 }
 .start-card {
   display: flex;
@@ -1772,8 +1796,10 @@ input.palette-input::placeholder {
   text-overflow: ellipsis;
 }
 .start-more {
-  margin: 12px 0 0 -12px;
-  color: var(--muted);
+  margin-top: 16px;
+}
+.start-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 .start-more[hidden] {
   display: none;
@@ -1808,8 +1834,8 @@ input.palette-input::placeholder {
   height: 48px;
   margin-bottom: 4px;
   border-radius: 16px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--panel2);
+  color: var(--text);
   transition: transform var(--t) var(--spring);
 }
 .drop-title {
@@ -2018,6 +2044,10 @@ input.palette-input::placeholder {
 }
 
 /* Recent designs: one row, the picture is the card. */
+.home-keep {
+  color: var(--muted);
+  font-size: 13px;
+}
 .home-recent {
   margin-bottom: 32px;
 }
@@ -2036,8 +2066,7 @@ input.palette-input::placeholder {
   color: var(--muted);
 }
 .recent-more:hover,
-.start-all:hover,
-.start-more:hover {
+.start-all:hover {
   color: var(--text);
 }
 .recent-grid {

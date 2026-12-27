@@ -85,8 +85,8 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
   shapes, and a pressure-aware pen (`P`). Draw a rough circle, line, arrow or
   box with the pen and hold still for half a second: it becomes a clean one.
 - **Background removal on your computer.** One click on an image. Then refine
-  the edge with an erase/restore brush (`E`), or click away a flat color with
-  the magic eraser (`M`). Add a sticker outline to the cutout, or put words
+  the edge with Touch up (`E`), or click away a flat color with Erase a color
+  (`M`). Add a sticker outline to the cutout, or put words
   behind the person in one click.
 - **Elements and My kit.** Shapes, bursts, fades, badges and emoji (`S`). Keep
   your logos, text looks and colors in My kit and use them in any design.
@@ -127,7 +127,7 @@ with Save a copy. Details: [docs/DESKTOP.md](docs/DESKTOP.md).
 | Space (hold) | Pan |
 | `L` / `S` / Shift T | Layouts / elements / text looks |
 | `I` | Add an image |
-| `E` / `M` | Refine a cutout / magic eraser |
+| `E` / `M` | Touch up a cutout / erase a color |
 | Ctrl K or `/` | Command palette |
 | Ctrl Z / Ctrl Shift Z | Undo / redo |
 | Ctrl D, Delete | Duplicate, delete |

@@ -88,7 +88,7 @@ export function magicTool(kit) {
 
   const def = {
     id: "magic",
-    label: "Magic eraser",
+    label: "Erase a color",
     icon: "wand",
     key: "M",
     cursor: "crosshair",

@@ -27,7 +27,7 @@ function picture(ctx, id, W, H, side) {
 
 // [button, ...] for a W x H canvas. onPick(layout). side: the longest side in
 // device pixels.
-export function layoutCards(ctx, W, H, { onPick, side = 400, limit = Infinity } = {}) {
+export function layoutCards(ctx, W, H, { onPick, side = 400, skip = 0, limit = Infinity } = {}) {
   const seen =
     typeof IntersectionObserver === "function"
       ? new IntersectionObserver(
@@ -55,7 +55,7 @@ export function layoutCards(ctx, W, H, { onPick, side = 400, limit = Infinity } 
     );
   }
   return layoutsFor(W, H)
-    .slice(0, limit)
+    .slice(skip, skip + limit)
     .map((def) => {
       const card = h("button", { type: "button", class: "lay-card", dataset: { layout: def.id }, "aria-label": `${def.label} layout` }, h("span", { class: "lay-art", style: { aspectRatio: `${W} / ${H}` } }), h("span", { class: "lay-name" }, def.label));
       card.addEventListener("click", () => onPick(def));
