@@ -157,6 +157,10 @@ export function mountQuickbar(stageEl, ctx) {
         p.swatchButton({ get: (l) => (l.gradient.on ? l.gradient.from : l.color), set: (v) => ({ color: v, gradient: { on: false } }), tip: "Text color", undo: "Text color", placement: pickSide }),
         p.iconToggle({ icon: "ins-stroke", tip: "Stroke", get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Text stroke" })
       );
+    } else if (kind === "image" && layers.every((l) => !l.asset)) {
+      const add = p.cmd("image.replace", { label: "Choose a photo", icon: "image-plus" });
+      add.classList.add("qb-btn", "qb-accent");
+      parts.push(add);
     } else if (kind === "image") {
       parts.push(
         p.dyn(
@@ -211,7 +215,7 @@ export function mountQuickbar(stageEl, ctx) {
           crop.disabled = p.ids.length !== 1;
           return crop;
         })(),
-        p.cmd("layer.flip-h", { icon: "flip-h", tip: "Flip" }),
+        p.cmd("image.replace", { icon: "image-swap", tip: "Replace the picture" }),
         p.iconToggle({ icon: "ins-outline", tip: "Sticker outline", get: (l) => l.outline.on, set: (b) => ({ outline: { on: b } }), undo: "Sticker outline" })
       );
     } else if (kind === "shape") {
@@ -241,6 +245,7 @@ export function mountQuickbar(stageEl, ctx) {
         p.num("", { icon: "ins-width", tip: "Width", undo: "Width", get: (l) => l.width, set: (v) => ({ width: v }), min: 1, max: kind === "arrow" ? 60 : 80, width: 72 })
       );
     }
+    if (layers.length > 1) parts.push(layers[0].group && layers.every((l) => l.group === layers[0].group) ? p.cmd("layer.ungroup", { icon: "ungroup", tip: "Ungroup" }) : p.cmd("layer.group", { icon: "group", tip: "Group" }));
     // One click to dead center, whatever is selected.
     parts.push(p.cmd("align.center", { icon: "align-center", tip: layers.length > 1 ? "Center the group on the canvas" : "Center on the canvas" }));
     const del = p.cmd("edit.delete", { icon: "trash", tip: "Delete" });
@@ -249,7 +254,7 @@ export function mountQuickbar(stageEl, ctx) {
     inner.replaceChildren(...parts);
     bar.dataset.kind = kind;
     panel = p;
-    sig = layers.map((l) => l.id).join(",");
+    sig = layers.map((l) => l.id + (l.group || "")).join(",");
     layout = layoutOf(layers);
   }
 
@@ -316,7 +321,7 @@ export function mountQuickbar(stageEl, ctx) {
       return;
     }
     const layers = store.selected();
-    const s = layers.map((l) => l.id).join(",");
+    const s = layers.map((l) => l.id + (l.group || "")).join(",");
     // A layout change (a fill added to a ring) waits until no popover or
     // field in the bar is in use, so a color drag is never cut short.
     if (s !== sig || !panel || (layoutOf(layers) !== layout && !interacting())) build(layers);

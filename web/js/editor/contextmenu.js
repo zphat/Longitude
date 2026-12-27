@@ -14,6 +14,8 @@ export function createContextMenu(core) {
     return { label, icon, kbd: ctx.commands.keysLabel(id), disabled: !ctx.commands.enabled(id), run: () => ctx.commands.run(id), ...extra };
   }
 
+  const grouped = (sel) => !!sel[0]?.group && sel.every((l) => l.group === sel[0].group);
+
   function layerItems() {
     const sel = store.selected();
     const one = sel.length === 1 ? sel[0] : null;
@@ -22,6 +24,11 @@ export function createContextMenu(core) {
       cmd("layer.duplicate", "Duplicate", "copy-plus"),
       { label: "Copy", icon: "copy", kbd: keysLabel("Mod+C"), run: () => core.editor.copy() },
       { label: "Paste", icon: "clipboard", kbd: keysLabel("Mod+V"), run: () => core.editor.paste() },
+      cmd("style.copy", "Copy style", "brush"),
+      cmd("style.paste", "Paste style", "brush"),
+      "-",
+      sel.length > 1 && !grouped(sel) ? cmd("layer.group", "Group", "group") : null,
+      sel.some((l) => l.group) ? cmd("layer.ungroup", "Ungroup", "ungroup") : null,
       "-",
       cmd("layer.forward", "Bring forward", "chevron-up"),
       cmd("layer.backward", "Send backward", "chevron-down"),
@@ -34,10 +41,10 @@ export function createContextMenu(core) {
       cmd("layer.hide", "Hide", "eye-off"),
     ];
     if (one?.type === "image") {
-      items.push("-", cmd("image.crop", "Crop", "crop"), cmd("image.remove-bg", "Remove background", "remove-bg"));
+      items.push("-", cmd("image.replace", one.asset ? "Replace image" : "Add a photo", "image-swap"), one.asset ? cmd("image.crop", "Crop", "crop") : null, one.asset ? cmd("image.remove-bg", "Remove background", "remove-bg") : null, one.asset ? cmd("image.text-behind", "Put text behind", "text-behind") : null);
     }
     if (one?.type === "text") items.push("-", cmd("text.edit", "Edit text", "type"));
-    items.push("-", cmd("edit.delete", "Delete", "trash", { danger: true }));
+    items.push(cmd("kit.save", "Save to My kit", "bookmark"), "-", cmd("edit.delete", "Delete", "trash", { danger: true }));
     return tidy(items);
   }
 

@@ -336,6 +336,7 @@ function layoutKey(layer, font, spacing, pad) {
     layer.align,
     fixed ? `f${layer.w}` : "a",
     layer.uppercase ? 1 : 0,
+    layer.curve || 0,
     pad.x,
     pad.y,
     layer.text,
@@ -426,9 +427,64 @@ export function layoutText(layer, fonts) {
     font,
     spacing,
   };
+  if (layer.curve) bend(out, layer.curve, size);
   if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value);
   cache.set(key, out);
   return out;
+}
+
+// Bends a finished layout along a circle: positive arches up, negative down,
+// 100 is most of a full turn. Every glyph gets a place and an angle (out.arc),
+// and the box, block and ink bounds become those of the bent text.
+const MAX_TURN = Math.PI * 1.8;
+function bend(out, curve, size) {
+  const up = curve > 0;
+  const turn = (Math.min(100, Math.abs(curve)) / 100) * MAX_TURN;
+  const midY = (out.block.t + out.block.b) / 2;
+  const midX = (out.block.l + out.block.r) / 2;
+  const R = Math.max(out.contentWidth / turn, out.contentHeight * 0.6, size * 0.5);
+  const glyphs = [];
+  const b = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+  // A point of the straight layout on the circle, and the angle there.
+  const at = (x, y) => {
+    const a = (x - midX) / R;
+    const rad = Math.max(size * 0.1, up ? R - (y - midY) : R + (y - midY));
+    return { x: rad * Math.sin(a), y: up ? R - rad * Math.cos(a) : rad * Math.cos(a) - R, a: up ? a : -a };
+  };
+  const reach = (x, y) => {
+    const p = at(x, y);
+    b.l = Math.min(b.l, p.x);
+    b.r = Math.max(b.r, p.x);
+    b.t = Math.min(b.t, p.y);
+    b.b = Math.max(b.b, p.y);
+  };
+  for (const line of out.lines) {
+    if (!line.text) continue;
+    const offs = glyphOffsets(line, out);
+    for (let i = 0; i < offs.length; i++) {
+      const w = (i + 1 < offs.length ? offs[i + 1].x : line.width) - offs[i].x;
+      const cx = line.x + offs[i].x + w / 2;
+      glyphs.push({ ch: offs[i].ch, w, ...at(cx, line.y) });
+      reach(cx - w / 2, line.y - line.inkAscent);
+      reach(cx + w / 2, line.y - line.inkAscent);
+      reach(cx - w / 2, line.y + line.inkDescent);
+      reach(cx + w / 2, line.y + line.inkDescent);
+    }
+  }
+  if (!glyphs.length) return;
+  const ox = -(b.l + b.r) / 2;
+  const oy = -(b.t + b.b) / 2;
+  for (const g of glyphs) {
+    g.x += ox;
+    g.y += oy;
+  }
+  const half = Math.min(Math.PI, out.contentWidth / 2 / R);
+  out.arc = { glyphs, up, cx: ox, cy: (up ? R : -R) + oy, R, half, band: out.contentHeight };
+  out.contentWidth = b.r - b.l;
+  out.contentHeight = b.b - b.t;
+  out.width = Math.max(size * 0.2, out.contentWidth) + out.pad.x * 2;
+  out.height = out.contentHeight + out.pad.y * 2;
+  out.block = out.ink = { l: -out.contentWidth / 2, r: out.contentWidth / 2, t: -out.contentHeight / 2, b: out.contentHeight / 2 };
 }
 
 // Per-glyph x offsets for a line, used to draw letter spacing when canvas

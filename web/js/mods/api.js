@@ -281,6 +281,11 @@ export function buildModApi(ctx, manifest, { scope = createScope(), base = null,
     defaults: (idOrDef) => filterDefaults(typeof idOrDef === "string" ? ctx.filters?.get(idOrDef) : idOrDef),
   });
 
+  const layouts = Object.freeze({
+    register: (def) => scope.add(() => need("layouts", "Layouts").register(def), "layouts"),
+    get: (id) => ctx.layouts?.get(id) || null,
+    list: () => ctx.layouts?.list() || [],
+  });
   const presets = Object.freeze({
     register: (def) => scope.add(() => need("presets", "Presets").register(def), "presets"),
     get: (id) => ctx.presets?.get(id) || null,
@@ -505,6 +510,7 @@ export function buildModApi(ctx, manifest, { scope = createScope(), base = null,
     shapes,
     filters,
     presets,
+    layouts,
     fonts,
     themes,
     bg,

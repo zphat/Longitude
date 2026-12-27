@@ -6,6 +6,7 @@
 import { h } from "../ui/dom.js";
 import { createLayer } from "../core/model.js";
 import { isProjectFile, importProject, importWarning } from "../core/project.js";
+import { emptySlots, isEmptySlot, fitPicture, hasHoles } from "./slots.js";
 
 const FONT_RE = /\.(ttf|otf|woff2?)$/i;
 const IMAGE_RE = /\.(png|apng|jpe?g|jfif|pjpeg|pjp|webp|gif|avif|bmp|svg|ico|heic|heif)$/i;
@@ -82,6 +83,7 @@ export function createImporter(core) {
   const { ctx, store } = core;
   const toast = (msg, opts) => ctx.ui?.toast?.(msg, opts);
   let input = null;
+  let pickInto = null; // the layer the open file dialog is for
   let hideTimer = 0;
   let busy = 0;
 
@@ -116,7 +118,68 @@ export function createImporter(core) {
     }
   }
 
+  // Puts a picture in a layer: an empty slot, or in place of the one it has.
+  async function putInto(id, file) {
+    const before = store.get(id);
+    if (!before || before.type !== "image" || !file) return false;
+    const asset = await ctx.assets.addBlob(file, { name: file.name || "" });
+    const info = ctx.assets.info(asset) || { w: 1, h: 1 };
+    const cutout = hasHoles(await ctx.assets.loadImage(asset).catch(() => null));
+    await dragDone();
+    core.closeSessions?.();
+    const l = store.get(id);
+    if (!l) return false;
+    const empty = isEmptySlot(l);
+    const props = { asset, ...fitPicture(l, info.w, info.h, { cutout }) };
+    if (empty || !l.name || l.name === "Image") props.name = nameFromFile(file.name);
+    store.patch(id, props, { label: empty ? "Add photo" : "Replace image" });
+    if (!store.selection.includes(id)) store.select([id], { deep: true });
+    core.editor?.flash?.([id]);
+    // A person's slot looks right once the background is gone: offer it.
+    if (l.slot === "person" && !cutout && ctx.commands.get("image.remove-bg")) {
+      toast("Photo added. Cut the person out?", {
+        kind: "ok",
+        id: "slot-cutout",
+        timeout: 8000,
+        action: { label: "Remove background", run: () => ctx.commands.run("image.remove-bg", { ids: [id] }) },
+      });
+    }
+    return true;
+  }
+
+  // The slot under a dropped file; a dialog or a paste goes to the selected
+  // slot, then to the empty ones in order.
+  function slotsFor(at) {
+    const open = emptySlots(store.doc);
+    if (!open.length) return [];
+    if (at) {
+      const hit = core.pick(at);
+      return isEmptySlot(hit) ? [hit.id] : [];
+    }
+    const sel = store.selection.find((id) => isEmptySlot(store.get(id)));
+    const rest = open.map((l) => l.id).filter((id) => id !== sel);
+    return sel ? [sel, ...rest] : rest;
+  }
+
   async function addImages(files, at) {
+    const filled = [];
+    const queue = slotsFor(at);
+    const left = [];
+    for (const file of files) {
+      const id = queue.shift();
+      if (!id) {
+        left.push(file);
+        continue;
+      }
+      try {
+        if (await putInto(id, file)) filled.push(id);
+      } catch (err) {
+        queue.unshift(id);
+        toast(err.message || "That image could not be added.", { kind: "error" });
+      }
+    }
+    if (!left.length) return filled;
+    files = left;
     const layers = [];
     const fill = store.doc.layers.length === 0 && files.length === 1;
     for (const file of files) {
@@ -190,12 +253,23 @@ export function createImporter(core) {
     return ids;
   }
 
-  function pick() {
+  // into: the layer the picture goes in; without it pictures are added.
+  function pick({ into = null } = {}) {
+    pickInto = into;
     if (!input) {
       input = h("input", { type: "file", multiple: true, accept: ACCEPT, class: "ed-file-input", tabindex: "-1", "aria-hidden": "true" });
       input.addEventListener("change", () => {
         const files = [...(input.files || [])];
         input.value = "";
+        const target = pickInto;
+        pickInto = null;
+        if (target && files.length && classifyFile(files[0]) === "image") {
+          core.setStatus("Adding image");
+          putInto(target, files[0])
+            .catch((err) => toast(err.message || "That image could not be added.", { kind: "error" }))
+            .finally(() => core.setStatus(null));
+          return;
+        }
         if (files.length) {
           ctx.ui?.closeHome?.();
           importFiles(files);
@@ -280,6 +354,7 @@ export function createImporter(core) {
   return {
     importFiles,
     pick,
+    putInto,
     dispose() {
       window.removeEventListener("dragenter", onDragOver);
       window.removeEventListener("dragover", onDragOver);

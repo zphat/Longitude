@@ -51,6 +51,7 @@ export const DEFAULTS = {
     blend: "normal",
     hidden: false,
     locked: false,
+    group: "", // layers with the same id move and select together
     shadow: { on: false, color: "#000000", opacity: 0.6, blur: 24, dx: 0, dy: 10 },
     glow: { on: false, color: "#d1ff4a", opacity: 0.9, size: 28 },
   },
@@ -67,6 +68,7 @@ export const DEFAULTS = {
     adjust: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0, blur: 0 },
     outline: { on: false, color: "#ffffff", width: 14 },
     filters: [],
+    slot: "", // "photo" | "person" | "logo": how a new picture fits the box; with no asset it shows as an empty slot
   },
   text: {
     w: 400,
@@ -86,12 +88,14 @@ export const DEFAULTS = {
     stroke2: { on: false, color: "#d1ff4a", width: 10 },
     bg: { on: false, color: "#000000", opacity: 1, padX: 28, padY: 14, radius: 18 },
     wrap: "auto",
+    curve: 0, // -100..100: bends the lines along a circle
   },
   shape: {
     w: 360,
     h: 240,
     shape: "rect",
     fill: { on: true, color: "#d1ff4a" },
+    gradient: { on: false, from: "#000000", to: "#00000000", angle: 90 }, // replaces the fill color; colors may be see-through
     stroke: { on: false, color: "#ffffff", width: 8, dash: false },
     radius: 0,
     params: {},
@@ -120,7 +124,7 @@ export const DEFAULTS = {
 };
 
 const DEFAULT_NAMES = { image: "Image", text: "Text", shape: "Shape", path: "Drawing", arrow: "Arrow" };
-const SHAPE_NAMES = { rect: "Rectangle", ellipse: "Circle", triangle: "Triangle", star: "Star", burst: "Burst", bubble: "Speech bubble" };
+const SHAPE_NAMES = { rect: "Rectangle", ellipse: "Circle", triangle: "Triangle", star: "Star", burst: "Burst", bubble: "Speech bubble", rays: "Sun rays", speed: "Speed lines" };
 
 // Numeric ranges by field path. Anything not listed only has to be finite.
 const RANGES = {
@@ -163,6 +167,7 @@ const RANGES = {
   width: [0.5, 1000],
   smoothing: [0, 1],
   headSize: [0.5, 12],
+  curve: [-100, 100],
 };
 
 const INTEGERS = new Set(["weight"]);
@@ -174,6 +179,7 @@ const ENUMS = {
   wrap: new Set(["auto", "fixed"]),
   head: new Set(["triangle", "line", "none"]),
   tail: new Set(["none", "triangle", "line", "dot"]),
+  slot: new Set(["", "photo", "person", "logo"]),
 };
 
 const COLOR_KEYS = new Set(["color", "from", "to"]);
@@ -269,8 +275,15 @@ export function createDoc({ width, height, name, preset, background } = {}) {
     preset: preset === null ? null : typeof preset === "string" && preset ? preset.slice(0, 64) : width || height ? null : DOC_DEFAULTS.preset,
     background: normalizeBackground(background),
     layers: [],
+    versions: null,
     meta: { created: now, updated: now },
   };
+}
+
+// Versions of one design (A, B, C) are designs of their own that share a set id.
+export function normalizeVersions(v) {
+  if (!v || typeof v !== "object" || typeof v.set !== "string" || !ID_RE.test(v.set)) return null;
+  return { set: v.set, label: /^[A-Z]$/.test(v.label) ? v.label : "A" };
 }
 
 function cleanName(v, fallback) {
@@ -295,6 +308,7 @@ export function normalizeDoc(raw) {
     preset: typeof raw.preset === "string" && raw.preset ? raw.preset.slice(0, 64) : null,
     background: normalizeBackground(raw.background),
     layers: [],
+    versions: normalizeVersions(raw.versions),
     meta: { created, updated: clampNum(raw.meta?.updated, 0, 1e15, created) },
   };
   const seen = new Set();
@@ -341,6 +355,17 @@ export function cloneLayer(layer) {
   return c;
 }
 
+// Copies of grouped layers form groups of their own.
+export function regroup(layers) {
+  const map = new Map();
+  for (const l of layers) {
+    if (!l.group) continue;
+    if (!map.has(l.group)) map.set(l.group, uid("grp"));
+    l.group = map.get(l.group);
+  }
+  return layers;
+}
+
 export function normalizeLayer(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const type = raw.type;
@@ -352,6 +377,7 @@ export function normalizeLayer(raw) {
   out.id = typeof raw.id === "string" && ID_RE.test(raw.id) ? raw.id : uid("lyr");
   out.name = cleanName(raw.name, defaultName(type, out));
   out.rotation = normAngle(clampNum(raw.rotation, -1e6, 1e6, 0));
+  if (!ID_RE.test(out.group)) out.group = "";
   fixType(out, raw);
   return out;
 }

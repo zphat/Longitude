@@ -664,8 +664,19 @@ export class ProjectStore {
         height: r.height ?? r.doc?.height ?? 0,
         updated: r.updated || 0,
         thumb: typeof Blob !== "undefined" && r.thumb instanceof Blob ? r.thumb : null,
+        versions: r.doc?.versions || null,
       }))
       .sort((a, b) => b.updated - a.updated);
+  }
+
+  // The stored designs of one set of versions, with their documents.
+  async versions(set) {
+    if (!set) return [];
+    const recs = await this._table.all();
+    return recs
+      .filter((r) => r?.doc?.versions?.set === set)
+      .map((r) => ({ id: r.id, label: r.doc.versions.label, name: r.name, updated: r.updated || 0, doc: r.doc }))
+      .sort((a, b) => (a.label < b.label ? -1 : 1));
   }
 
   async load(id) {

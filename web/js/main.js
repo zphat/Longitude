@@ -17,7 +17,7 @@ import { installTextNormalizer } from "./core/textlayout.js";
 import { shapes } from "./core/shapes.js";
 import { filters } from "./core/filters.js";
 import { createAutosave } from "./core/project.js";
-import { loadPresets } from "./features/presets.js";
+import { loadPresets, layouts } from "./features/presets.js";
 import { createBgService } from "./features/bgremove/index.js";
 import { createEditor } from "./editor/index.js";
 import { mountInspector } from "./ui/inspector.js";
@@ -354,7 +354,8 @@ async function reopenLast(ctx) {
   return false;
 }
 
-// Asks the browser once to keep this site's data under storage pressure.
+// Asks the browser once to keep this site's data under storage pressure. When
+// it will not promise, Home's last line says so (prefs storageKept).
 let storageChecked = false;
 async function keepStorage(ctx) {
   if (storageChecked) return;
@@ -366,15 +367,6 @@ async function keepStorage(ctx) {
     const kept = await s.persist();
     ctx.prefs.set("storageAsked", true);
     ctx.prefs.set("storageKept", !!kept);
-    // The desktop app has a storage folder of its own, not a browser's (docs/DESKTOP.md).
-    if (!kept && !isDesktop()) {
-      ctx.ui.toast?.("This browser may clear saved designs when the disk is nearly full. Save a project file of anything you want to keep.", {
-        kind: "info",
-        timeout: 12000,
-        id: "storage-kept",
-        action: { label: "Save project file", run: () => ctx.commands.run("file.save-copy") },
-      });
-    }
   } catch {}
 }
 
@@ -410,6 +402,7 @@ async function boot() {
   ctx.shapes = shapes;
   ctx.filters = filters;
   ctx.presets = await loadPresets(ctx);
+  ctx.layouts = layouts;
   ctx.bg = attempt("Background removal", () => createBgService(ctx));
   // The encoders (features/compress.js) once the first export or quick tool loaded them, else null.
   Object.defineProperty(ctx, "exporter", { get: loadedCompress, enumerable: true, configurable: true });

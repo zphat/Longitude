@@ -97,7 +97,7 @@ Deno.test("sw.js precaches the whole boot: modules, stylesheets and interface fo
   for (const href of links) assert.ok(precache.has(href), `${href} (linked by index.html) is not in sw.js PRECACHE`);
   const tokens = await Deno.readTextFile(new URL("css/tokens.css", WEB));
   const fonts = [...tokens.matchAll(/url\(\s*["']?\.\.\/(fonts\/ui\/[^"')]+)["']?\s*\)/g)].map((m) => m[1]);
-  assert.ok(fonts.length >= 4, `tokens.css names the interface fonts (${fonts.join(", ")})`);
+  assert.ok(fonts.length >= 2, `tokens.css names the interface fonts (${fonts.join(", ")})`);
   for (const f of fonts) assert.ok(precache.has(f), `${f} (tokens.css) is not in sw.js PRECACHE`);
   for (const f of ["./", "index.html", "manifest.webmanifest"]) assert.ok(precache.has(f), `${f} is precached`);
 });

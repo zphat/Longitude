@@ -315,6 +315,13 @@ export function createUI(ctx, roots = {}) {
     return handle;
   }
 
+  // Good news about the last screen has no place on the next one.
+  function clearToasts() {
+    for (const el of root.toast.querySelectorAll(".toast.ok:not(.closing), .toast.info:not(.closing)")) {
+      if (!el.querySelector(".toast-progress")) el.querySelector(".toast-close").click();
+    }
+  }
+
   function defaultTimeout(kind, action) {
     if (kind === "error") return 7000;
     if (action) return 6000;
@@ -776,6 +783,7 @@ export function createUI(ctx, roots = {}) {
 
   return {
     toast,
+    clearToasts,
     menu,
     popover,
     dialog,

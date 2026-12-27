@@ -203,6 +203,14 @@ export function mountLayers(el, ctx) {
     }
     const current = [...rowsEl.children].map((n) => n.dataset.id);
     if (!sameOrder(current, order)) rowsEl.replaceChildren(...order.map((id) => rows.get(id).el));
+    // Neighbors of one group share a line down their left side.
+    const groupAt = (i) => store.get(order[i])?.group || "";
+    order.forEach((id, i) => {
+      const g = groupAt(i);
+      const place = !g ? "" : `${groupAt(i - 1) === g ? "" : "first"} ${groupAt(i + 1) === g ? "" : "last"}`.trim() || "mid";
+      const row = rows.get(id).el;
+      if ((row.dataset.group || "") !== place) place ? (row.dataset.group = place) : delete row.dataset.group;
+    });
     const n = layers.length;
     count.textContent = n ? String(n) : "";
     root.classList.toggle("is-empty", n === 0);
@@ -272,15 +280,15 @@ export function mountLayers(el, ctx) {
     const mod = isMac ? e.metaKey : e.ctrlKey;
     if (e.shiftKey && anchorId && store.get(anchorId)) {
       const ids = rangeIds(panelIds(), anchorId, id);
-      store.select(ids, { additive: mod });
+      store.select(ids, { additive: mod, deep: true });
       return;
     }
     if (mod) {
-      store.select([id], { toggle: true });
+      store.select([id], { toggle: true, deep: true });
       anchorId = id;
       return;
     }
-    store.select([id]);
+    store.select([id], { deep: true });
     anchorId = id;
   }
 
@@ -483,7 +491,7 @@ export function mountLayers(el, ctx) {
     e.preventDefault();
     const id = rowEl.dataset.id;
     if (!store.selection.includes(id)) {
-      store.select([id]);
+      store.select([id], { deep: true });
       anchorId = id;
     }
     const l = store.get(id);

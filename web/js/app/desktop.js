@@ -219,12 +219,12 @@ export function isTextField(el) {
   return ["text", "search", "url", "email", "tel", "password", "number"].includes(type);
 }
 
-// Browser shortcuts with no place in the app: print, find, find next, view
-// source, downloads, caret browsing, back and forward.
+// Browser shortcuts with no place in the app: print, find, view source,
+// downloads, caret browsing, back and forward.
 export function blockedShortcut(e) {
   const key = String(e?.key || "");
   const mod = !!(e?.ctrlKey || e?.metaKey);
-  if (mod && !e.altKey && ["p", "f", "g", "u", "j"].includes(key.toLowerCase())) return true;
+  if (mod && !e.altKey && ["p", "f", "u", "j"].includes(key.toLowerCase())) return true;
   if (key === "F3" || key === "F7") return true;
   if (e?.altKey && !mod && (key === "ArrowLeft" || key === "ArrowRight" || key === "Home")) return true;
   return key === "BrowserBack" || key === "BrowserForward" || key === "BrowserHome";

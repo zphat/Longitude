@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { placeFloating, splitKeys } from "../web/js/ui/menus.js";
-import { relativeTime, fitBox, rowCapacity } from "../web/js/ui/home.js";
+import { relativeTime, rowCapacity } from "../web/js/ui/home.js";
 import { allowedOnHome, shortcutGroups, swallowCombo, boundCommand } from "../web/js/ui/keyboard.js";
 import { rovingIndex, shapeCommandId, shortLabel } from "../web/js/ui/shell.js";
 import { iconNames, iconBody, hasIcon } from "../web/js/ui/icons.js";
@@ -58,12 +58,6 @@ Deno.test("relativeTime: plain words", () => {
   assert.equal(relativeTime(now - 3 * 86400_000, now), "3 days ago");
   assert.ok(relativeTime(now - 40 * 86400_000, now).length > 0);
   assert.equal(relativeTime(0, now), "");
-});
-
-Deno.test("fitBox: keeps the aspect inside the box", () => {
-  assert.deepEqual(fitBox(1280, 720, 104, 58), { w: 103.1, h: 58 });
-  assert.deepEqual(fitBox(1080, 1920, 104, 58), { w: 32.6, h: 58 });
-  assert.deepEqual(fitBox(3000, 3000, 104, 58), { w: 58, h: 58 });
 });
 
 Deno.test("shortLabel: drops the group name its heading already shows", () => {

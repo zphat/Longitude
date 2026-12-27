@@ -419,6 +419,7 @@ export function createStage(core) {
       fonts: core.ctx.fonts || null,
       cache: core.cache,
       editingTextId: core.textEditing || null,
+      slots: true,
       overrides: core.maskOverrides.size ? { masks: core.maskOverrides } : null,
     };
 

@@ -66,11 +66,11 @@ Deno.test("the vendor protocol serves exactly the paths the page asks for", asyn
 
 Deno.test("blockedShortcut: print, find, view source, caret browsing, back; never the app's keys", () => {
   const k = (key, mods = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
-  for (const e of [k("p", { ctrlKey: true }), k("P", { ctrlKey: true, shiftKey: true }), k("f", { ctrlKey: true }), k("g", { ctrlKey: true }), k("u", { ctrlKey: true }), k("j", { ctrlKey: true }), k("p", { metaKey: true }), k("F3"), k("F7"), k("ArrowLeft", { altKey: true }), k("ArrowRight", { altKey: true }), k("BrowserBack")]) {
+  for (const e of [k("p", { ctrlKey: true }), k("P", { ctrlKey: true, shiftKey: true }), k("f", { ctrlKey: true }), k("u", { ctrlKey: true }), k("j", { ctrlKey: true }), k("p", { metaKey: true }), k("F3"), k("F7"), k("ArrowLeft", { altKey: true }), k("ArrowRight", { altKey: true }), k("BrowserBack")]) {
     assert.equal(blockedShortcut(e), true, JSON.stringify(e));
   }
   // Longitude's own shortcuts (and reload, which autosave makes safe) stay with the app.
-  for (const e of [k("z", { ctrlKey: true }), k("s", { ctrlKey: true }), k("e", { ctrlKey: true }), k("k", { ctrlKey: true }), k("o", { ctrlKey: true }), k("r", { ctrlKey: true }), k("F5"), k("p"), k("f"), k("ArrowLeft"), k("ArrowLeft", { altKey: true, ctrlKey: true }), k("H", { ctrlKey: true, shiftKey: true })]) {
+  for (const e of [k("z", { ctrlKey: true }), k("s", { ctrlKey: true }), k("e", { ctrlKey: true }), k("k", { ctrlKey: true }), k("o", { ctrlKey: true }), k("r", { ctrlKey: true }), k("F5"), k("p"), k("f"), k("ArrowLeft"), k("ArrowLeft", { altKey: true, ctrlKey: true }), k("H", { ctrlKey: true, shiftKey: true }), k("g", { ctrlKey: true })]) {
     assert.equal(blockedShortcut(e), false, JSON.stringify(e));
   }
 });
@@ -87,7 +87,7 @@ Deno.test("blocked shortcuts are bound to no command", async () => {
     await walk(dir);
   }
   const keys = src.join("\n").match(/keys: \[[^\]]*\]/g) || [];
-  for (const combo of ["Mod+P", "Mod+F", "Mod+G", "Mod+U", "Mod+J", "F3", "F7", "Alt+ArrowLeft", "Alt+ArrowRight"]) {
+  for (const combo of ["Mod+P", "Mod+F", "Mod+U", "Mod+J", "F3", "F7", "Alt+ArrowLeft", "Alt+ArrowRight"]) {
     assert.ok(!keys.some((k) => k.includes(`"${combo}"`)), `${combo} is a command shortcut`);
   }
 });

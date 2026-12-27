@@ -6,7 +6,7 @@
 // entries share every layer that did not change, so long freehand strokes are
 // stored once rather than once per undo step.
 
-import { createDoc, normalizeDoc, normalizeLayer, normalizeBackground, cloneLayer, uid, deepEqual, normAngle, clampNum, isPlainObject } from "./model.js";
+import { createDoc, normalizeDoc, normalizeLayer, normalizeBackground, normalizeVersions, cloneLayer, regroup, uid, deepEqual, normAngle, clampNum, isPlainObject } from "./model.js";
 
 const HISTORY_LIMIT = 200;
 const COALESCE_MS = 900;
@@ -244,6 +244,15 @@ export class Store extends EventTarget {
     return this._apply(next, { reason: "docprops", ids: null, label: "Canvas", ...opts, sameIds: true });
   }
 
+  // Which set of versions this design belongs to. Not an edit: undo never
+  // takes a design out of its set.
+  setVersions(v) {
+    const versions = normalizeVersions(v);
+    if (deepEqual(versions, this.doc.versions ?? null)) return false;
+    this._set({ ...this.doc, versions }, this.selection, { reason: "docprops", ids: null, transient: false }, false);
+    return true;
+  }
+
   // ---- layer changes -----------------------------------------------------
 
   patch(ids, propsOrFn, opts = {}) {
@@ -364,6 +373,7 @@ export class Store extends EventTarget {
     if (!set.size) return [];
     const out = [];
     const newIds = [];
+    const copies = [];
     const d = Number.isFinite(Number(offset)) ? Number(offset) : 24;
     for (const l of this.doc.layers) {
       out.push(l);
@@ -371,17 +381,21 @@ export class Store extends EventTarget {
       const c = cloneLayer(l);
       c.x += d;
       c.y += d;
+      copies.push(c);
       out.push(c);
       newIds.push(c.id);
     }
+    regroup(copies);
     this._apply({ ...this.doc, layers: out }, { reason: "add", ids: newIds, normalize: newIds, prevMap: new Map(), label, selection: select ? newIds : null, ...opts });
     return newIds;
   }
 
   // ---- selection (not part of history on its own) -------------------------
 
-  select(ids, { additive = false, toggle = false } = {}) {
-    const list = [...new Set(toIds(ids).filter((id) => this.index(id) >= 0))];
+  // Picking one layer of a group picks the group; deep: true picks just that layer.
+  select(ids, { additive = false, toggle = false, deep = false } = {}) {
+    const found = [...new Set(toIds(ids).filter((id) => this.index(id) >= 0))];
+    const list = deep ? found : this.withGroups(found);
     let sel;
     if (toggle) {
       sel = [...this.selection];
@@ -396,6 +410,40 @@ export class Store extends EventTarget {
       sel = list;
     }
     return this._setSelection(sel);
+  }
+
+  // The given layers plus everything grouped with them (hidden layers too, so a
+  // group never comes apart when it moves).
+  withGroups(ids) {
+    const groups = new Set();
+    for (const id of ids) {
+      const g = this.get(id)?.group;
+      if (g) groups.add(g);
+    }
+    if (!groups.size) return ids;
+    const out = [...ids];
+    const have = new Set(ids);
+    for (const l of this.doc.layers) if (l.group && groups.has(l.group) && !have.has(l.id)) out.push(l.id);
+    return out;
+  }
+
+  // Makes one group of these layers. They become neighbors, at the height of the top one.
+  group(ids, { label = "Group", ...opts } = {}) {
+    const set = this._existing(ids);
+    if (set.size < 2) return "";
+    const g = uid("grp");
+    const cur = this.doc.layers;
+    const picked = cur.filter((l) => set.has(l.id)).map((l) => mergeLayer(l, { group: g }));
+    const top = cur.findLastIndex((l) => set.has(l.id));
+    const next = [...cur.slice(0, top + 1).filter((l) => !set.has(l.id)), ...picked, ...cur.slice(top + 1)];
+    this._apply({ ...this.doc, layers: next }, { reason: "order", ids: [...set], label, selection: picked.map((l) => l.id), ...opts });
+    return g;
+  }
+
+  ungroup(ids, opts = {}) {
+    const list = this.withGroups([...this._existing(ids)]).filter((id) => this.get(id)?.group);
+    if (!list.length) return false;
+    return this.patch(list, { group: "" }, { label: "Ungroup", ...opts });
   }
 
   clearSelection() {
@@ -599,7 +647,8 @@ export class Store extends EventTarget {
   }
 
   _restore(entry, reason) {
-    const doc = this._normalize(entry.doc, entry.doc.layers.map((l) => l.id), "self");
+    let doc = this._normalize(entry.doc, entry.doc.layers.map((l) => l.id), "self");
+    if (doc.versions !== this.doc.versions) doc = { ...doc, versions: this.doc.versions };
     this._set(doc, this._prune(entry.selection, doc), { reason, ids: null, transient: false }, true);
   }
 

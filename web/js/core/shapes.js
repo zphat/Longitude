@@ -1,7 +1,8 @@
 // Shape registry. Each shape draws itself as a Path2D in local coordinates
 // (box centered on 0,0) and, optionally, describes the same outline as a
 // polygon so hit testing and previews work without a canvas. Mods add shapes
-// with shapes.register({ id, label, icon, path, outline?, defaults?, params? }).
+// with shapes.register({ id, label, icon, path, outline?, defaults?, params?,
+// cover? }); cover: a new one fills the canvas instead of sitting in the middle.
 
 import { createRegistry } from "../app/context.js";
 
@@ -177,6 +178,62 @@ function ellipseOutline(w, h, n = 64) {
   return out;
 }
 
+// The point where a ray from the center at angle a leaves the w x h box.
+function edgePoint(a, w, h) {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const k = Math.min(Math.abs(c) < 1e-9 ? Infinity : w / 2 / Math.abs(c), Math.abs(s) < 1e-9 ? Infinity : h / 2 / Math.abs(s));
+  return { x: c * k, y: s * k };
+}
+
+// The box corners between two angles, so a wedge fills the box to its edge.
+function cornersBetween(a0, a1, w, h) {
+  const out = [];
+  for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+    let a = Math.atan2((y * h) / 2, (x * w) / 2);
+    while (a < a0) a += TAU;
+    if (a < a1) out.push({ a, x: (x * w) / 2, y: (y * h) / 2 });
+  }
+  return out.sort((p, q) => p.a - q.a);
+}
+
+function addPolygon(path, pts) {
+  pts.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
+  path.closePath();
+}
+
+// Sunburst: every other wedge around the center.
+function raysPath(w, h, params) {
+  const n = Math.max(3, Math.min(60, Math.round(params?.count) || 14));
+  const turn = ((Number(params?.turn) || 0) * Math.PI) / 180;
+  const p = new Path2D();
+  const step = TAU / n;
+  for (let i = 0; i < n; i++) {
+    const a0 = turn + i * step;
+    const a1 = a0 + step / 2;
+    addPolygon(p, [{ x: 0, y: 0 }, edgePoint(a0, w, h), ...cornersBetween(a0, a1, w, h), edgePoint(a1, w, h)]);
+  }
+  return p;
+}
+
+// Comic speed lines: thin spikes from the edges toward a clear middle. The
+// spread is fixed, not random, so a design always looks the same.
+function linesPath(w, h, params) {
+  const n = Math.max(12, Math.min(160, Math.round(params?.count) || 64));
+  const clear = Math.max(0.1, Math.min(0.95, Number(params?.clear) || 0.62));
+  const p = new Path2D();
+  const step = TAU / n;
+  for (let i = 0; i < n; i++) {
+    const r1 = (Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1;
+    const r2 = (Math.sin(i * 311.7 + 1.3) * 24634.6345) % 1;
+    const a = i * step + r1 * step * 0.4;
+    const half = step * (0.1 + Math.abs(r2) * 0.22);
+    const reach = clear + Math.abs(r1) * (1 - clear) * 0.55;
+    addPolygon(p, [{ x: (Math.cos(a) * w * reach) / 2, y: (Math.sin(a) * h * reach) / 2 }, edgePoint(a - half, w, h), ...cornersBetween(a - half, a + half, w, h), edgePoint(a + half, w, h)]);
+  }
+  return p;
+}
+
 const BUILT_INS = [
   {
     id: "rect",
@@ -241,6 +298,30 @@ const BUILT_INS = [
       const g = bubbleGeom(w, h, params, layer);
       return polygonOutline(g.pts, g.radii);
     },
+  },
+  {
+    id: "rays",
+    label: "Sun rays",
+    icon: "rays",
+    defaults: { fill: { on: true, color: "#ffffff33" }, params: { count: 14, turn: 0 } },
+    params: [
+      { key: "count", label: "Rays", min: 4, max: 40, step: 1, default: 14 },
+      { key: "turn", label: "Turn", min: 0, max: 90, step: 1, default: 0 },
+    ],
+    cover: true,
+    path: raysPath,
+  },
+  {
+    id: "speed",
+    label: "Speed lines",
+    icon: "speed-lines",
+    defaults: { fill: { on: true, color: "#ffffff" }, params: { count: 64, clear: 0.62 } },
+    params: [
+      { key: "count", label: "Lines", min: 16, max: 140, step: 1, default: 64 },
+      { key: "clear", label: "Clear middle", min: 0.2, max: 0.95, step: 0.01, default: 0.62 },
+    ],
+    cover: true,
+    path: linesPath,
   },
 ];
 

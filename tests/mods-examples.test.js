@@ -64,15 +64,11 @@ Deno.test("meme-classic: adds top and bottom text as one undo step", async () =>
   assert.equal(ctx.inspector.get("meme-classic"), null);
 });
 
-Deno.test("meme-classic: Impact when installed; the Meme section and command restyle text", () => {
+Deno.test("meme-classic: Impact when installed; the command restyles text", () => {
   const ctx = makeCtx();
   ctx.fonts.get = (f) => (f === "Impact" ? { family: "Impact", available: true } : null);
   start(memeClassic, ctx);
   const [id] = ctx.store.add({ type: "text", text: "hi", color: "#ff0000", stroke: { on: false }, size: 200 });
-  const section = ctx.inspector.get("meme-classic");
-  assert.equal(section.when(ctx.store.selected()), true);
-  assert.equal(section.when([{ type: "image" }]), false);
-  assert.equal(section.when([]), false);
   assert.equal(ctx.commands.enabled("meme-classic.apply"), true);
   ctx.commands.run("meme-classic.apply");
   const l = ctx.store.get(id);

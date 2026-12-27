@@ -3,10 +3,9 @@
 
 import { h, svg, clear, drag } from "./dom.js";
 import { icon } from "./icons.js";
-import { iconButton } from "./controls.js";
+import { iconButton, segmented } from "./controls.js";
 import { keysLabel } from "../app/context.js";
 import { createLayer } from "../core/model.js";
-import { shapePreviewPath } from "../core/shapes.js";
 import { aspectLabel } from "../features/presets.js";
 import { kbdNodes } from "./menus.js";
 import { session } from "./commands-core.js";
@@ -172,6 +171,73 @@ export function ratioThumb(w, hgt, box = 18, { round = false } = {}) {
   });
 }
 
+// Every size by group, with a custom one at the end, in a popover under
+// `anchor`. onPick({ width, height, preset }, mode). modes: { id: label } puts
+// a switch on top (resize this design, or make a copy).
+export function openSizes(ctx, anchor, { title, doc = null, submitLabel = "Apply", modes = null, mode = null, custom = null, placement = "bottom-start", onPick }) {
+  let pop = null;
+  let now = mode;
+  const pick = (size) => {
+    pop?.close();
+    onPick(size, now);
+  };
+  const rows = [];
+  for (const g of ctx.presets?.groups?.() || []) {
+    const list = g.presets.filter((p) => !p.custom);
+    if (!list.length) continue;
+    rows.push(h("div", { class: "size-group micro" }, g.label));
+    for (const p of list) {
+      const current = !!doc && doc.preset === p.id;
+      const b = h(
+        "button",
+        { type: "button", class: ["size-row", current && "current"], "aria-label": `${p.label}, ${sizeLabel(p.width, p.height)}`, "aria-current": current ? "true" : undefined },
+        h("span", { class: "size-thumb" }, ratioThumb(p.width, p.height, 18, { round: presetGlyph(p) === "circle" })),
+        h("span", { class: "size-label" }, shortLabel(p.label, g.label)),
+        h("span", { class: "size-dim num" }, sizeLabel(p.width, p.height)),
+        current ? icon("check", { size: "sm", class: "size-check" }) : h("span", { class: "size-check" }),
+      );
+      b.addEventListener("click", () => pick({ width: p.width, height: p.height, preset: p.id }));
+      rows.push(b);
+    }
+  }
+  const from = doc || custom || { width: 1280, height: 720 };
+  const form = sizeForm({
+    width: from.width,
+    height: from.height,
+    submitLabel,
+    onSubmit: ({ width, height }) => pick({ width, height, preset: ctx.presets?.find?.(width, height)?.id || null }),
+  });
+  const note = h("p", { class: "size-note" });
+  const paintNote = () => {
+    note.hidden = now !== "copy";
+    note.textContent = "Rearranges everything for the new shape. This design stays as it is.";
+  };
+  paintNote();
+  const switcher = modes
+    ? segmented({
+        value: now,
+        full: true,
+        options: Object.entries(modes).map(([value, label]) => ({ value, label })),
+        onChange: (v) => {
+          now = v;
+          paintNote();
+        },
+      })
+    : null;
+  const content = h(
+    "div",
+    { class: "size-pop" },
+    h("div", { class: "pop-head" }, h("span", { class: "pop-title" }, title), doc ? h("span", { class: "muted num" }, sizeLabel(doc.width, doc.height)) : null),
+    switcher ? h("div", { class: "size-modes" }, switcher, note) : null,
+    h("div", { class: "size-list" }, rows),
+    h("div", { class: "size-custom" }, h("div", { class: "micro" }, "Custom size"), form),
+  );
+  rovingNav(content.querySelector(".size-list"), ".size-row");
+  pop = ctx.ui.popover(anchor, content, { placement, width: 340, class: "size-popover" });
+  content.querySelector(".size-row.current")?.scrollIntoView({ block: "nearest" });
+  return pop;
+}
+
 // "insert.shape.<id>" for a shape id that makes a valid command id, else null.
 export function shapeCommandId(shapeId) {
   const id = `insert.shape.${String(shapeId || "").toLowerCase()}`;
@@ -214,10 +280,58 @@ function rovingNav(container, selector, { columns = false } = {}) {
 
 // ---- the shell -----------------------------------------------------------------------
 
-const RAIL_ORDER = [["select", "hand"], ["text", "@image", "@shapes"], ["circle", "arrow", "pen"]];
+// The rail: pick, then what goes on the canvas, then what you draw with. An
+// "@" entry opens the library drawer on that tab (or the file dialog). Hand is
+// on H and on Space + drag, so it has no button.
+const RAIL_ORDER = [["select"], ["@layouts", "@text", "@image", "@elements", "@kit"], ["circle", "arrow", "pen"]];
+const RAIL_LIBRARY = {
+  layouts: { label: "Layouts", icon: "layout", cmd: "library.layouts", tip: "Ready-made designs to start from" },
+  text: { label: "Text", icon: "type", cmd: "library.text", tip: "Text and text styles. T places plain text" },
+  elements: { label: "Elements", icon: "shapes", cmd: "library.elements", tip: "Shapes, fades, badges and emoji" },
+  kit: { label: "My kit", icon: "bookmark", cmd: "library.kit", tip: "Your logos, styles and colors" },
+};
+const RAIL_LABELS = { select: "Select", circle: "Circle", arrow: "Arrow", pen: "Pen", refine: "Refine", magic: "Magic" };
 const RAIL_KNOWN = new Set(["select", "hand", "text", "circle", "arrow", "pen", "rect", "ellipse", "refine", "magic"]);
 const CONTEXT_TOOLS = ["refine", "magic"];
 const SHAPE_SIZE = { rect: [0.56, 0.36], bubble: [0.5, 0.38] };
+
+// Fades and rays go over the backdrop and under everything else.
+export function overBackdrop(doc) {
+  let i = 0;
+  for (const l of doc.layers) {
+    const wide = l.w >= doc.width * 0.95;
+    if (!(wide && (l.type === "shape" || (l.type === "image" && !l.mask && l.h >= doc.height * 0.95)))) break;
+    i++;
+  }
+  return i;
+}
+
+// Adds a shape in the middle, sized for the canvas; one that covers (rays,
+// speed lines) fills it, under the words and people. Returns the new ids.
+export function insertShape(ctx, id) {
+  const def = ctx.shapes?.get?.(id);
+  const doc = ctx.store.doc;
+  const base = Math.min(doc.width, doc.height);
+  const [kw, kh] = SHAPE_SIZE[id] || [0.4, 0.4];
+  const stroke = def?.defaults?.stroke;
+  const layer = createLayer("shape", {
+    shape: id,
+    x: doc.width / 2,
+    y: doc.height / 2,
+    w: def?.cover ? doc.width : Math.round(base * kw),
+    h: def?.cover ? doc.height : Math.round(base * kh),
+    fill: def?.defaults?.fill,
+    // The outline scales with the box (720 is the reference); clone it,
+    // preset defaults are frozen.
+    stroke: stroke && { ...stroke, ...(Number.isFinite(stroke.width) && { width: Math.round(stroke.width * (base / 720) * 10) / 10 }) },
+    params: def?.defaults?.params || {},
+    radius: id === "rect" ? Math.round(base * 0.02) : 0,
+  });
+  const ids = ctx.store.add(layer, { label: `Add ${def?.label?.toLowerCase() || "shape"}`, ...(def?.cover ? { index: overBackdrop(doc) } : {}) });
+  ctx.editor?.setTool?.("select");
+  ctx.editor?.flash?.(ids);
+  return ids;
+}
 
 export function mountShell(ctx, regions = {}) {
   const $id = (id) => regions[id] || document.getElementById(id);
@@ -385,6 +499,7 @@ export function mountShell(ctx, regions = {}) {
       nameInput.select?.();
     }
     document.title = session.open ? `${doc.name} · Longitude` : "Longitude";
+    refreshVersions();
     const p = doc.preset ? ctx.presets?.get?.(doc.preset) : null;
     presetChip.replaceChildren(
       icon(p ? presetGlyph(p) : "frame", { size: "sm" }),
@@ -443,6 +558,10 @@ export function mountShell(ctx, regions = {}) {
         "-",
         cmdItem("file.export", "Export"),
         cmdItem("view.feed-preview", "Preview in a feed", "play-rect"),
+        cmdItem("view.check", "Check this thumbnail"),
+        cmdItem("file.new-version", "Try another version"),
+        cmdItem("file.make-size", "Make another size"),
+        "-",
         tools.length ? { label: "Quick tools", icon: "zap", submenu: tools } : null,
         "-",
         themes.length ? { label: "Theme", icon: "palette", submenu: themes.map((t) => ({ label: t.name, checked: t.id === cur, hint: t.scheme === "light" ? "Light" : "", run: () => run("view.theme", { id: t.id }) })) } : null,
@@ -469,72 +588,79 @@ export function mountShell(ctx, regions = {}) {
     }
   }
 
-  function openCanvasSize(anchor) {
+  function openCanvasSize(anchor, { copy = false } = {}) {
     const doc = ctx.store.doc;
-    let pop = null;
-    const groups = ctx.presets?.groups?.() || [];
-    const rows = [];
-    for (const g of groups) {
-      const list = g.presets.filter((p) => !p.custom);
-      if (!list.length) continue;
-      rows.push(h("div", { class: "size-group micro" }, g.label));
-      for (const p of list) {
-        const current = doc.preset === p.id;
-        const b = h(
-          "button",
-          { type: "button", class: ["size-row", current && "current"], "aria-label": `${p.label}, ${sizeLabel(p.width, p.height)}`, "aria-current": current ? "true" : undefined },
-          h("span", { class: "size-thumb" }, ratioThumb(p.width, p.height, 18, { round: presetGlyph(p) === "circle" })),
-          h("span", { class: "size-label" }, shortLabel(p.label, g.label)),
-          h("span", { class: "size-dim num" }, sizeLabel(p.width, p.height)),
-          current ? icon("check", { size: "sm", class: "size-check" }) : h("span", { class: "size-check" }),
-        );
-        b.addEventListener("click", () => {
-          pop?.close();
-          applySize({ width: p.width, height: p.height, preset: p.id });
-        });
-        rows.push(b);
-      }
-    }
-    const form = sizeForm({
-      width: doc.width,
-      height: doc.height,
-      submitLabel: "Apply",
-      onSubmit: ({ width, height }) => {
-        pop?.close();
-        applySize({ width, height, preset: ctx.presets?.find?.(width, height)?.id || null });
+    openSizes(ctx, anchor, {
+      title: "Canvas size",
+      doc,
+      modes: { resize: "Resize", copy: "Make a copy" },
+      mode: copy ? "copy" : "resize",
+      onPick: ({ width, height, preset }, mode) => {
+        if (mode === "copy") run("file.make-size", { width, height, preset });
+        else applySize({ width, height, preset });
       },
     });
-    const content = h(
-      "div",
-      { class: "size-pop" },
-      h("div", { class: "pop-head" }, h("span", { class: "pop-title" }, "Canvas size"), h("span", { class: "muted num" }, sizeLabel(doc.width, doc.height))),
-      h("div", { class: "size-list" }, rows),
-      h("div", { class: "size-custom" }, h("div", { class: "micro" }, "Custom size"), form),
-    );
-    rovingNav(content.querySelector(".size-list"), ".size-row");
-    pop = ctx.ui.popover(anchor, content, { placement: "bottom-start", width: 340, class: "size-popover" });
-    content.querySelector(".size-row.current")?.scrollIntoView({ block: "nearest" });
   }
+  ctx.ui.openSizes = () => openCanvasSize(presetChip, { copy: true });
+
+  // ---- versions: A, B, + (only once a design has a second one)
+
+  const versionBar = h("div", { class: "top-versions", role: "group", "aria-label": "Versions", hidden: true });
+  let versionKey = "";
+  async function refreshVersions() {
+    const v = ctx.store?.doc?.versions;
+    let list = [];
+    try {
+      if (v) list = await ctx.projects.versions(v.set);
+    } catch {}
+    const doc = ctx.store?.doc;
+    if (doc?.versions?.set !== v?.set) return;
+    const all = v ? [...list.filter((x) => x.id !== doc.id), { id: doc.id, label: v.label }].sort((a, b) => (a.label < b.label ? -1 : 1)) : [];
+    const key = `${doc?.id}|${all.map((x) => x.id + x.label).join()}`;
+    if (key === versionKey) return;
+    versionKey = key;
+    versionBar.hidden = all.length < 2;
+    if (versionBar.hidden) return versionBar.replaceChildren();
+    const add = iconButton({ icon: "plus", tip: "Try another version", size: "sm", onClick: () => run("file.new-version") });
+    versionBar.replaceChildren(
+      ...all.map((x) => {
+        const here = x.id === doc.id;
+        const b = h("button", { type: "button", class: ["version-chip", here && "on"], "aria-pressed": String(here), "data-tip": here ? `This is version ${x.label}` : `Open version ${x.label}` }, x.label);
+        b.addEventListener("click", () => !here && run("file.open", { id: x.id }));
+        return b;
+      }),
+      add,
+    );
+  }
+  presetChip.after(versionBar);
+  ctx.on("versions", refreshVersions);
 
   // ---- rail
 
   const railMain = h("div", { class: "island rail-island", role: "toolbar", "aria-orientation": "vertical", "aria-label": "Tools" });
-  const railBottom = h("div", { class: "island rail-island rail-bottom" });
+  const railBottom = h("div", { class: "island rail-bottom" });
   const helpBtn = cmdButton("help.shortcuts", "help-circle", "Keyboard shortcuts");
   const settingsBtn = cmdButton("app.settings", "settings", "Settings");
   railBottom.append(helpBtn, settingsBtn);
-  clear(rail).append(h("div", { class: "rail-spacer" }), railMain, h("div", { class: "rail-spacer" }), railBottom);
+  for (const b of [helpBtn, settingsBtn]) b.classList.add("sm");
+  clear(rail).append(railMain, h("div", { class: "rail-spacer" }), railBottom);
 
   const toolButtons = new Map();
-  let shapesBtn = null;
+  const libraryButtons = new Map(); // tab -> button
+  let libraryTab = null;
   let sticky = false;
 
   function currentTool() {
     return ctx.editor?.tool || "select";
   }
 
+  // Icon over a word: nobody has to guess what a picture means.
+  function railButton({ icon: name, label, tip, kbd }) {
+    return h("button", { type: "button", class: "rail-btn", "aria-label": tip && tip !== label ? `${label}: ${tip}` : label, "data-tip": tip || label, "data-kbd": kbd || undefined }, icon(name), h("span", { class: "rail-label", "aria-hidden": "true" }, label));
+  }
+
   function toolButton(def) {
-    const b = iconButton({ icon: def.icon || "dot", tip: def.label, kbd: def.key || "" });
+    const b = railButton({ icon: def.icon || "dot", label: RAIL_LABELS[def.id] || def.label, tip: def.label, kbd: def.key || "" });
     b.dataset.tool = def.id;
     b.addEventListener("click", () => ctx.editor?.setTool?.(def.id));
     // Double-click keeps a creation tool after one use.
@@ -548,7 +674,7 @@ export function mountShell(ctx, regions = {}) {
   }
 
   function imageButton() {
-    const b = iconButton({ icon: "image-plus", tip: "Add an image", kbd: "I" });
+    const b = railButton({ icon: "image-plus", label: "Image", tip: "Add an image", kbd: "I" });
     b.dataset.cmd = "insert.image";
     b.addEventListener("click", () => {
       if (ctx.commands.get("insert.image")) run("insert.image");
@@ -557,38 +683,14 @@ export function mountShell(ctx, regions = {}) {
     return b;
   }
 
-  function shapeButton() {
-    // No key in the tip: R draws a rectangle, it does not open this menu.
-    shapesBtn = iconButton({ icon: "shapes", tip: "Shapes. Draw a rectangle with R, an ellipse with O" });
-    shapesBtn.setAttribute("aria-haspopup", "dialog");
-    shapesBtn.addEventListener("click", () => openShapes(shapesBtn));
-    return shapesBtn;
-  }
-
-  function insertShape(id) {
-    const def = ctx.shapes?.get?.(id);
-    const doc = ctx.store.doc;
-    const base = Math.min(doc.width, doc.height);
-    const [kw, kh] = SHAPE_SIZE[id] || [0.4, 0.4];
-    const layer = createLayer("shape", {
-      shape: id,
-      x: doc.width / 2,
-      y: doc.height / 2,
-      w: Math.round(base * kw),
-      h: Math.round(base * kh),
-      fill: def?.defaults?.fill,
-      // The outline scales with the box (720 is the reference); clone it,
-      // preset defaults are frozen.
-      stroke: def?.defaults?.stroke && {
-        ...def.defaults.stroke,
-        ...(Number.isFinite(def.defaults.stroke.width) && { width: Math.round(def.defaults.stroke.width * (base / 720) * 10) / 10 }),
-      },
-      params: def?.defaults?.params || {},
-      radius: id === "rect" ? Math.round(base * 0.02) : 0,
-    });
-    const ids = ctx.store.add(layer, { label: `Add ${def?.label?.toLowerCase() || "shape"}` });
-    ctx.editor?.setTool?.("select");
-    ctx.editor?.flash?.(ids);
+  function libraryButton(tab) {
+    const def = RAIL_LIBRARY[tab];
+    const b = railButton({ icon: def.icon, label: def.label, tip: def.tip, kbd: ctx.commands.keysLabel(def.cmd) });
+    b.dataset.library = tab;
+    b.setAttribute("aria-controls", "library");
+    b.addEventListener("click", () => ctx.ui.openLibrary?.(tab));
+    libraryButtons.set(tab, b);
+    return b;
   }
 
   // Every shape is also a command, so the palette finds "star" or "speech
@@ -610,49 +712,13 @@ export function mountShell(ctx, regions = {}) {
             icon: def.icon || "shapes",
             keywords: `shape ${label} ${def.id}`,
             when: (c) => !!c.store && session.open && !c.ui.isHomeOpen?.(),
-            run: () => insertShape(def.id),
+            run: () => insertShape(ctx, def.id),
           }),
         );
       } catch (err) {
         console.warn(`Longitude: could not add a command for the shape ${def.id}: ${err.message}`);
       }
     }
-  }
-
-  function openShapes(anchor) {
-    const list = ctx.shapes?.list?.() || [];
-    let pop = null;
-    const grid = h("div", { class: "shape-grid" });
-    for (const def of list) {
-      const d = shapePreviewPath(def.id, 28, 4);
-      const preview = d
-        ? svg("svg", { viewBox: "0 0 28 28", class: "shape-preview", "aria-hidden": "true" }, svg("path", { d }))
-        : icon(def.icon || "square", { class: "shape-preview" });
-      const key = def.id === "rect" ? "R" : def.id === "ellipse" ? "O" : "";
-      const b = h("button", { type: "button", class: "shape-btn", "data-tip": key ? `${def.label}: click to add, or draw with ${key}` : `${def.label}: click to add`, "aria-label": `Add ${def.label}` }, preview, h("span", { class: "shape-name" }, def.label));
-      b.addEventListener("click", () => {
-        pop?.close();
-        insertShape(def.id);
-      });
-      grid.append(b);
-    }
-    const draw = h(
-      "div",
-      { class: "shape-draw" },
-      ...[["rect", "Draw a rectangle", "square", "R"], ["ellipse", "Draw an ellipse", "circle", "O"]]
-        .filter(([id]) => ctx.tools.get(id))
-        .map(([id, label, ic, k]) => {
-          const b = h("button", { type: "button", class: "shape-draw-btn" }, icon(ic, { size: "sm" }), h("span", null, label), h("kbd", null, k));
-          b.addEventListener("click", () => {
-            pop?.close();
-            ctx.editor?.setTool?.(id);
-          });
-          return b;
-        }),
-    );
-    rovingNav(grid, ".shape-btn", { columns: true });
-    const content = h("div", { class: "shapes-pop" }, h("div", { class: "pop-head" }, h("span", { class: "pop-title" }, "Shapes")), grid, draw.childElementCount ? draw : null);
-    pop = ctx.ui.popover(anchor, content, { placement: "right-start", width: 272, class: "shapes-popover" });
   }
 
   function relevant(id) {
@@ -670,6 +736,7 @@ export function mountShell(ctx, regions = {}) {
 
   function renderRail() {
     toolButtons.clear();
+    libraryButtons.clear();
     clear(railMain);
     const add = (group) => {
       const nodes = group.filter(Boolean);
@@ -681,7 +748,7 @@ export function mountShell(ctx, regions = {}) {
       add(
         group.map((id) => {
           if (id === "@image") return imageButton();
-          if (id === "@shapes") return shapeButton();
+          if (id[0] === "@") return libraryButton(id.slice(1));
           const def = ctx.tools.get(id);
           return def ? toolButton(def) : null;
         }),
@@ -720,7 +787,11 @@ export function mountShell(ctx, regions = {}) {
       b.setAttribute("aria-pressed", String(on));
       b.classList.toggle("sticky", on && sticky);
     }
-    if (shapesBtn) shapesBtn.setAttribute("aria-pressed", String(tool === "rect" || tool === "ellipse" || tool.startsWith("shape")));
+    for (const [tab, b] of libraryButtons) {
+      b.setAttribute("aria-expanded", String(tab === libraryTab));
+      // Drawing with T, R or O marks where that tool lives.
+      b.classList.toggle("in-use", (tab === "text" && tool === "text") || (tab === "elements" && (tool === "rect" || tool === "ellipse")));
+    }
   }
 
   // ---- zoom island
@@ -1043,6 +1114,11 @@ export function mountShell(ctx, regions = {}) {
     sticky = !!(d?.sticky ?? ctx.editor?.toolSticky);
     paintTools();
     paintContext();
+  });
+  ctx.on("library", (d) => {
+    libraryTab = d?.tab || null;
+    paintTools();
+    panelMoved();
   });
   ctx.on("zoom", (d) => paintZoom(d?.zoom));
   ctx.on("prefs", (d) => {

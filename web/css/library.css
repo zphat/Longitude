@@ -1,0 +1,319 @@
+/* The library drawer (ui/library.js) and layout cards. Loaded with the drawer;
+   Home loads it for the cards. */
+
+.library {
+  position: fixed;
+  left: calc(var(--gap) * 2 + var(--rail-w));
+  top: calc(var(--gap) * 2 + var(--top-h));
+  bottom: var(--gap);
+  width: var(--library-w);
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-12px);
+  transition: opacity var(--t) var(--ease), transform var(--t) var(--ease), visibility 0s var(--t);
+}
+.library:focus {
+  outline: none;
+}
+body.library-open .library {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--t) var(--ease), transform var(--t) var(--ease);
+}
+body.ui-hidden .library {
+  opacity: 0;
+  visibility: hidden;
+}
+.lib-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 8px 0 16px;
+}
+.lib-title {
+  margin: 0;
+  font-family: var(--f-body);
+  font-size: 16px;
+  font-weight: 700;
+}
+.lib-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.lib-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 8px;
+}
+.lib-head h3 {
+  margin: 0;
+  font-family: var(--f-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.lib-add {
+  margin-bottom: 12px;
+}
+.lib-add + .btn {
+  margin-top: -4px;
+}
+.lib-add kbd {
+  margin-left: auto;
+}
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.lib-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---- tiles */
+
+.lib-item {
+  position: relative;
+  min-width: 0;
+}
+.lib-item > button:first-child {
+  width: 100%;
+}
+.lib-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  background: var(--glass-strong);
+  opacity: 0;
+}
+.lib-item:hover .lib-x,
+.lib-x:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .lib-x {
+    opacity: 1;
+  }
+}
+.lib-tile,
+.lib-look,
+.lay-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.lib-name,
+.lay-name {
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lib-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.25;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+.lib-art svg:not(.i) {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+.lib-art canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lib-grid.three .lib-name {
+  text-align: center;
+}
+.lib-fade {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+}
+/* A fade needs a light picture under it to be seen. */
+.lib-art:has(.lib-fade) {
+  background: linear-gradient(160deg, #cfd8d6, #7f918f);
+}
+/* Text looks sit on a photo-like mid tone, so black and white both read. */
+.lib-look canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 268 / 128;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: linear-gradient(150deg, #5c6b70, #39454a);
+  transition: border-color var(--t-fast);
+}
+.lay-art {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel2);
+  transition: border-color var(--t-fast);
+}
+.lay-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lay-card.ready canvas {
+  animation: lay-in var(--t) var(--ease);
+}
+@keyframes lay-in {
+  from {
+    opacity: 0;
+  }
+}
+.lib-tile:hover,
+.lib-look:hover,
+.lay-card:hover {
+  color: var(--text);
+}
+.lib-tile:hover .lib-art,
+.lib-look:hover canvas,
+.lay-card:hover .lay-art {
+  border-color: var(--accent-line);
+}
+.lib-tile:focus-visible,
+.lib-look:focus-visible,
+.lay-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* ---- shapes, badges, emoji, colors */
+
+.lib-shapes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.lib-shape {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  cursor: pointer;
+}
+.lib-shape svg:not(.i) {
+  width: 32px;
+  height: 32px;
+  fill: currentColor;
+}
+.lib-shape:hover {
+  border-color: var(--accent-line);
+}
+.lib-body > .input {
+  width: 100%;
+}
+
+.lib-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lib-badge {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  font: 800 12px/1 var(--f-body);
+  cursor: pointer;
+}
+.lib-badge.round {
+  width: 32px;
+  padding: 0;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #e5202b;
+  color: #ffffff;
+}
+.lib-badge:hover {
+  border-color: var(--accent);
+}
+.lib-emoji {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 8px;
+}
+.lib-emoji .lib-note {
+  grid-column: 1 / -1;
+}
+.lib-emoji button {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: 20px/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  color: var(--text);
+  cursor: pointer;
+}
+.lib-emoji button:hover {
+  background: var(--hover);
+}
+.lib-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lib-color {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lib-color:hover {
+  border-color: var(--text);
+}

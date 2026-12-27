@@ -108,7 +108,7 @@ export function createRenderCache() {
 
 // ---- keys ------------------------------------------------------------------------
 
-const SKIP_KEYS = new Set(["x", "y", "opacity", "blend", "hidden", "locked", "name", "id"]);
+const SKIP_KEYS = new Set(["x", "y", "opacity", "blend", "hidden", "locked", "name", "id", "group"]);
 const arrayIds = new WeakMap();
 let nextArrayId = 1;
 
@@ -197,7 +197,7 @@ export function drawBackground(ctx, doc, scale = 1) {
 
 export function renderDoc(ctx, doc, opts = {}) {
   if (!ctx || !doc) return;
-  const { scale = 1, assets = null, background = true, editingTextId = null, cache = null, overrides = null, fonts = null, cap = SCREEN_CAP } = opts;
+  const { scale = 1, assets = null, background = true, editingTextId = null, cache = null, overrides = null, fonts = null, cap = SCREEN_CAP, slots = false } = opts;
   if (fonts && fonts !== getFonts()) useFonts(fonts);
   const skip = toSet(opts.skip);
   const only = toSet(opts.only);
@@ -208,9 +208,11 @@ export function renderDoc(ctx, doc, opts = {}) {
   }
   if (background) drawBackground(ctx, doc, scale);
   const masks = overrides?.masks || null;
-  const o = { scale, assets, cache, outer, maskOverride: null, cap, viewW: ctx.canvas?.width || 0, viewH: ctx.canvas?.height || 0 };
+  const o = { scale, assets, cache, outer, maskOverride: null, cap, slots, viewW: ctx.canvas?.width || 0, viewH: ctx.canvas?.height || 0 };
   for (const layer of doc.layers) {
     if (layer.hidden) continue;
+    // Empty photo slots are for the editor and its previews; exports leave them out.
+    if (!slots && layer.slot && !layer.asset) continue;
     if (skip && skip.has(layer.id)) continue;
     if (only && !only.has(layer.id)) continue;
     const mask = masks ? masks.get(layer.id) || null : null;
@@ -294,7 +296,7 @@ export async function prepareDoc(doc, { assets = null, fonts = null } = {}) {
 
 // A canvas with the whole doc rendered at `scale` (or fitted to width and/or
 // height). Waits for images and fonts. Returns an HTMLCanvasElement in pages.
-export async function renderToCanvas(doc, { scale = 1, width, height, assets = null, background = true, fonts = null, cap = EXPORT_CAP } = {}) {
+export async function renderToCanvas(doc, { scale = 1, width, height, assets = null, background = true, fonts = null, cap = EXPORT_CAP, slots = false } = {}) {
   if (fonts && fonts !== getFonts()) useFonts(fonts);
   await prepareDoc(doc, { assets, fonts });
   let sx = Number(scale) > 0 ? Number(scale) : 1;
@@ -319,14 +321,14 @@ export async function renderToCanvas(doc, { scale = 1, width, height, assets = n
   const canvas = fx.createDomCanvas(W, H);
   const ctx = fx.context2d(canvas);
   if (Math.abs(sy - sx) > 1e-9) ctx.setTransform(1, 0, 0, sy / sx, 0, 0);
-  renderDoc(ctx, doc, { scale: sx, assets, background, cap });
+  renderDoc(ctx, doc, { scale: sx, assets, background, cap, slots });
   return canvas;
 }
 
 // Project thumbnail: image/webp (png where webp encoding is missing).
 export async function renderThumb(doc, { maxSide = 320, assets = null, fonts = null } = {}) {
   const s = Math.min(1, maxSide / Math.max(doc.width, doc.height));
-  const canvas = await renderToCanvas(doc, { scale: s, assets, fonts, cap: Math.max(512, maxSide * 2) });
+  const canvas = await renderToCanvas(doc, { scale: s, assets, fonts, cap: Math.max(512, maxSide * 2), slots: true });
   try {
     const blob = await fx.canvasToBlob(canvas, "image/webp", 0.85);
     if (blob.type === "image/webp") return blob;
@@ -587,7 +589,63 @@ function imageSource(layer, bmp, maskSrc, o) {
   return src;
 }
 
+// An empty photo slot: a soft panel with a picture of what goes in it.
+function drawSlot(ctx, layer) {
+  const w = layer.w;
+  const h = layer.h;
+  const s = Math.min(w, h);
+  ctx.save();
+  if (layer.slot === "person") {
+    // Head and shoulders, standing on the bottom edge of the box.
+    const r = Math.min(w * 0.24, h * 0.21);
+    const top = -h / 2 + r * 1.15;
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, "#c9d1cf");
+    g.addColorStop(1, "#7f8a89");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, top, r, r * 1.14, 0, 0, TAU);
+    ctx.fill();
+    const sh = top + r * 1.42;
+    const hw = Math.min(w / 2, r * 2.1);
+    ctx.beginPath();
+    ctx.moveTo(-hw, h / 2);
+    ctx.lineTo(-hw, sh + r * 1.1);
+    ctx.quadraticCurveTo(-hw, sh, -hw + r * 1.05, sh);
+    ctx.lineTo(hw - r * 1.05, sh);
+    ctx.quadraticCurveTo(hw, sh, hw, sh + r * 1.1);
+    ctx.lineTo(hw, h / 2);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    if (layer.frame === "ellipse" || layer.radius > 0) frameClip(ctx, layer);
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, "#9aa5a4");
+    g.addColorStop(1, "#6d7877");
+    ctx.fillStyle = g;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    const u = s * 0.2;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.beginPath();
+    ctx.arc(u * 0.75, -u * 0.62, u * 0.3, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-u * 1.5, u);
+    ctx.lineTo(-u * 0.45, -u * 0.65);
+    ctx.lineTo(u * 0.25, u * 0.35);
+    ctx.lineTo(u * 0.65, -u * 0.1);
+    ctx.lineTo(u * 1.5, u);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawImageLayer(ctx, layer, k, o) {
+  if (!layer.asset && layer.slot) {
+    drawSlot(ctx, layer);
+    return DONE;
+  }
   const assets = o.assets;
   const deps = [layer.asset, layer.mask].filter(Boolean);
   const bmp = layer.asset ? assets?.getImage?.(layer.asset) || null : null;
@@ -633,6 +691,16 @@ function requestFont(layer) {
 }
 
 function eachLine(ctx, L, perGlyph, draw) {
+  if (L.arc) {
+    for (const g of L.arc.glyphs) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.a);
+      draw(g.ch, -g.w / 2, 0, g);
+      ctx.restore();
+    }
+    return;
+  }
   for (const line of L.lines) {
     if (!line.text) continue;
     if (!perGlyph) {
@@ -651,10 +719,21 @@ function drawTextLayer(ctx, layer) {
   ctx.textAlign = "left";
   if ("textRendering" in ctx) ctx.textRendering = "geometricPrecision";
   const native = letterSpacingSupported() && "letterSpacing" in ctx;
-  if (native) ctx.letterSpacing = `${L.spacing}px`;
+  if (native) ctx.letterSpacing = L.arc ? "0px" : `${L.spacing}px`;
   const perGlyph = !native && Math.abs(L.spacing) > 0.001;
 
-  if (layer.bg?.on) {
+  if (layer.bg?.on && L.arc) {
+    // The pill bends with the text: a thick arc through the middle of the lines.
+    const { cx, cy, R, half, up, band } = L.arc;
+    const mid = up ? -Math.PI / 2 : Math.PI / 2;
+    const a = Math.min(Math.PI, half + layer.bg.padX / R);
+    ctx.strokeStyle = fx.rgba(layer.bg.color, layer.bg.opacity);
+    ctx.lineWidth = band + layer.bg.padY * 2;
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, mid - a, mid + a);
+    ctx.stroke();
+  } else if (layer.bg?.on) {
     const b = L.block;
     const bg = layer.bg;
     const w = b.r - b.l + bg.padX * 2;
@@ -678,7 +757,30 @@ function drawTextLayer(ctx, layer) {
     eachLine(ctx, L, perGlyph, (t, x, y) => ctx.strokeText(t, x, y));
   }
   const g = layer.gradient;
-  ctx.fillStyle = g?.on ? fx.linearGradient(ctx, L.ink.l, L.ink.t, Math.max(1, L.ink.r - L.ink.l), Math.max(1, L.ink.b - L.ink.t), g.angle, g.from, g.to) : layer.color;
+  const gradient = (angle) => fx.linearGradient(ctx, L.ink.l, L.ink.t, Math.max(1, L.ink.r - L.ink.l), Math.max(1, L.ink.b - L.ink.t), angle, g.from, g.to);
+  if (g?.on && L.arc) {
+    // Bent glyphs are drawn rotated, which would turn the gradient with them,
+    // so the gradient is laid over the finished letters instead.
+    const m = ctx.getTransform();
+    const tmp = fx.getScratch("r-arc", ctx.canvas.width, ctx.canvas.height);
+    const t = tmp.getContext("2d");
+    t.save();
+    t.setTransform(m);
+    t.font = ctx.font;
+    t.textBaseline = "alphabetic";
+    t.fillStyle = "#000";
+    eachLine(t, L, perGlyph, (ch, x, y) => t.fillText(ch, x, y));
+    t.globalCompositeOperation = "source-in";
+    t.fillStyle = gradient(g.angle);
+    t.fillRect(L.ink.l - layer.size, L.ink.t - layer.size, L.ink.r - L.ink.l + layer.size * 2, L.ink.b - L.ink.t + layer.size * 2);
+    t.restore();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(tmp, 0, 0);
+    ctx.restore();
+    return DONE;
+  }
+  ctx.fillStyle = g?.on ? gradient(g.angle) : layer.color;
   eachLine(ctx, L, perGlyph, (t, x, y) => ctx.fillText(t, x, y));
   return DONE;
 }
@@ -700,7 +802,8 @@ function drawShapeLayer(ctx, layer) {
   }
   if (!path) return;
   if (layer.fill?.on) {
-    ctx.fillStyle = layer.fill.color;
+    const g = layer.gradient;
+    ctx.fillStyle = g?.on ? fx.linearGradient(ctx, -w / 2, -h / 2, w, h, g.angle, g.from, g.to) : layer.fill.color;
     ctx.fill(path);
   }
   if (sw > 0) {

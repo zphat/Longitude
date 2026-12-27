@@ -14,6 +14,7 @@ import { createSelectionOverlay } from "./selection.js";
 import { SNAP_PX, buildTargets, snapPoint as snapPt, pointGuides } from "./snapping.js";
 import { createCrop } from "./crop.js";
 import { createImporter } from "./importer.js";
+import { createSlotButtons, isEmptySlot } from "./slots.js";
 import { createClipboard } from "./clipboard.js";
 import { createContextMenu } from "./contextmenu.js";
 import { createSelectTool } from "./tools/select.js";
@@ -266,7 +267,11 @@ export function createEditor(ctx, { host } = {}) {
     frame();
   }
 
+  // The "Add photo" buttons step aside for drags, crops and other tools.
+  const placeSlots = () => slots.place({ hidden: isHomeOpen() || state.mode !== "normal" || currentId !== "select" || (!!interacting && interacting !== "pan") });
+
   function placeHint() {
+    placeSlots();
     if (!hint.el.classList.contains("on")) return;
     const c = viewport.docToLocal({ x: store.doc.width / 2, y: store.doc.height / 2 });
     const artW = store.doc.width * viewport.zoom;
@@ -805,7 +810,13 @@ export function createEditor(ctx, { host } = {}) {
       return;
     }
     const hit = pick(viewport.clientToDoc(e.clientX, e.clientY));
+    // Inside a group the first double-click picks the one layer under it.
+    if (hit?.group && store.selection.length > 1 && store.selection.includes(hit.id) && hit.type !== "text") {
+      store.select([hit.id], { deep: true });
+      return;
+    }
     if (hit?.type === "text") editor.startTextEdit(hit.id);
+    else if (isEmptySlot(hit)) importer.pick({ into: hit.id });
     else if (hit?.type === "image") editor.startCrop(hit.id);
     else if (!hit) editor.zoomToFit();
   }
@@ -960,6 +971,7 @@ export function createEditor(ctx, { host } = {}) {
   const stage = createStage(core);
   const importer = createImporter(core);
   core.importer = importer;
+  const slots = createSlotButtons(core, { onPick: (id) => importer.pick({ into: id }) });
   const clipboard = createClipboard(core);
   const selectTool = createSelectTool(core);
   const handTool = createHandTool(core);
@@ -1078,7 +1090,7 @@ export function createEditor(ctx, { host } = {}) {
       // Enter mid-drag: the drag commits first, then the edit opens its own step.
       settlePointer();
       if (crop.active) crop.end(true);
-      if (!(store.selection.length === 1 && store.selection[0] === id)) store.select([id]);
+      if (!(store.selection.length === 1 && store.selection[0] === id)) store.select([id], { deep: true });
       textEditor.start(id, { caret: "all" });
       requestRender();
       return true;
@@ -1143,7 +1155,9 @@ export function createEditor(ctx, { host } = {}) {
     },
 
     importFiles: (files, opts) => importer.importFiles(files, opts),
-    pickFiles: () => importer.pick(),
+    pickFiles: (opts) => importer.pick(opts),
+    // Put a picture file in a layer (an empty slot, or in place of its picture).
+    replaceImage: (id, file) => importer.putInto(id, file),
     copy: () => clipboard.copy(),
     cut: () => clipboard.cut(),
     paste: () => clipboard.paste(),
@@ -1214,11 +1228,27 @@ export function createEditor(ctx, { host } = {}) {
     keywords: "trim frame cut reframe",
     when: () => {
       const l = single();
-      return !!l && l.type === "image" && !l.locked && !l.hidden && state.mode === "normal" && !textEditor?.active && !interacting;
+      return !!l && l.type === "image" && !!l.asset && !l.locked && !l.hidden && state.mode === "normal" && !textEditor?.active && !interacting;
     },
     run: () => {
       const l = single();
       if (l) crop.start(l.id);
+    },
+  });
+  reg({
+    id: "image.replace",
+    title: "Replace image",
+    group: "Image",
+    keys: ["Shift+I"],
+    icon: "image-swap",
+    keywords: "swap change photo picture fill slot",
+    when: () => {
+      const l = single();
+      return !!l && l.type === "image" && !l.locked;
+    },
+    run: () => {
+      const l = single();
+      if (l) importer.pick({ into: l.id });
     },
   });
 
@@ -1372,6 +1402,7 @@ export function createEditor(ctx, { host } = {}) {
       }
     }
     importer.dispose();
+    slots.dispose();
     clipboard.dispose();
     contextMenu.dispose();
     crop.dispose();

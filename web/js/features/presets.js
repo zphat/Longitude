@@ -9,6 +9,16 @@ export const GUIDE_KINDS = ["badge", "safe", "circle", "bar", "zone"];
 export const MIN_SIDE = 16;
 export const MAX_SIDE = 8000;
 
+// Layouts (library/layouts.js adds the built-in ones when the drawer or Home
+// first needs them). Mods add theirs through api.layouts at any time.
+export const layouts = createRegistry("layouts", {
+  validate(def) {
+    if (!Array.isArray(def.layers) && typeof def.layers !== "function") throw Error(`layouts: "${def.id}" needs layers`);
+    if (typeof def.label !== "string" || !def.label.trim()) throw Error(`layouts: "${def.id}" needs a label`);
+    if (!(def.width > 0) || !(def.height > 0)) throw Error(`layouts: "${def.id}" needs a width and a height`);
+  },
+});
+
 const EXPORT_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const ID_RE = /^[a-z][a-z0-9._-]{0,63}$/;
 const HEX_RE = /^#[0-9a-f]{3,8}$/i;

@@ -1094,7 +1094,9 @@ function textSections(p) {
     return r.mixed ? null : ctx.fonts?.get?.(r.value) || null;
   };
 
-  const main = p.section("text", "Text");
+  const looks = button({ label: "Styles", icon: "wand", kind: "ghost", tip: "Pick a ready-made look", kbd: ctx.commands?.keysLabel?.("library.text"), onClick: () => ctx.ui.openLibrary?.("text", { keep: true }) });
+  looks.classList.add("sm");
+  const main = p.section("text", "Text", { actions: [looks] });
   const size = p.num("Size", { get: (l) => l.size, set: (v) => ({ size: v }), min: 8, max: 1000, step: 1, tip: "Font size", undo: "Font size" });
   const align = p.seg({
     options: [
@@ -1215,10 +1217,11 @@ function textSections(p) {
   );
   out.push(sec(pill, 14));
 
-  const spacing = p.section("text-spacing", "Spacing", { open: false });
+  const spacing = p.section("text-spacing", "Spacing and curve", { open: p.layers().some((l) => l.curve) });
   spacing.body.append(
     p.range("Letters", { get: (l) => l.letterSpacing / 10, set: (v) => ({ letterSpacing: Math.round(v * 10) }), min: -20, max: 80, step: 0.5, unit: "%", undo: "Letter spacing", def: 0 }),
-    p.range("Lines", { get: (l) => l.lineHeight, set: (v) => ({ lineHeight: v }), min: 0.7, max: 2.5, step: 0.05, decimals: 2, undo: "Line height", def: 1.05 })
+    p.range("Lines", { get: (l) => l.lineHeight, set: (v) => ({ lineHeight: v }), min: 0.7, max: 2.5, step: 0.05, decimals: 2, undo: "Line height", def: 1.05 }),
+    p.range("Curve", { get: (l) => l.curve, set: (v) => ({ curve: v }), min: -100, max: 100, step: 1, undo: "Text curve", def: 0, tip: "Bends the words up or down. Double-click for straight" })
   );
   out.push(sec(spacing, 15));
   return out;
@@ -1537,6 +1540,17 @@ function imageSections(p) {
   const ctx = p.ctx;
   const out = [];
 
+  // A place for a photo, still empty: one thing to do.
+  if (p.layers().every((l) => !l.asset)) {
+    const empty = p.section("image-slot", "Photo");
+    const single = p.ids.length === 1;
+    const add = button({ label: "Choose a photo", icon: "image-plus", kind: "primary", wide: true, big: true, onClick: () => ctx.commands.run("image.replace") });
+    add.disabled = !single;
+    empty.body.append(add, note("Or drop one on it, or paste. An empty place is left out of the exported image."));
+    out.push(sec(empty, 10));
+    return out;
+  }
+
   const cut = p.section("image-bg", "Background");
   const state = () => {
     const ls = p.layers();
@@ -1574,8 +1588,9 @@ function imageSections(p) {
   p.onUpdate(() => (crop.disabled = p.ids.length !== 1));
   crop.disabled = p.ids.length !== 1;
   frame.body.append(
-    grid2(
-      crop,
+    grid2(crop, p.cmd("image.replace", { label: "Replace", icon: "image-swap", tip: "Swap the picture, keep its place and effects" })),
+    field(
+      "Shape",
       p.seg({
         options: [
           { value: "rect", icon: "ins-frame-rect", label: "Rectangle" },
@@ -1604,6 +1619,14 @@ function imageSections(p) {
     )
   );
   out.push(sec(frame, 12));
+
+  // One click each; every one is a normal edit you can undo or tune.
+  const quick = p.section("image-quick", "Quick looks");
+  quick.body.append(
+    grid2(p.cmd("image.enhance", { label: "Enhance", icon: "wand", tip: "Better light and color, tunable under Adjust" }), p.cmd("image.blur-bg", { label: "Blur back", icon: "blur", tip: "Blur everything behind the subject" })),
+    grid2(p.cmd("image.text-behind", { label: "Text behind", icon: "text-behind", tip: "Words between the subject and the background" }), p.cmd("image.split", { label: "Split", icon: "layers", tip: "Subject and background as two layers" })),
+  );
+  out.push(sec(quick, 11.5));
 
   const filters = filterControls(p);
   if (filters) out.push(filters);
@@ -1729,7 +1752,34 @@ function shapeSections(p) {
   out.push(sec(main, 10));
 
   const fill = p.section("shape-fill", "Fill", { toggle: { get: (l) => l.fill.on, set: (b) => ({ fill: { on: b } }), undo: "Fill" } });
-  fill.body.append(p.color({ get: (l) => l.fill.color, set: (v) => ({ fill: { color: v } }), tip: "Fill color", undo: "Fill color" }));
+  const fillKind = p.seg({
+    options: [
+      { value: "solid", label: "Solid" },
+      { value: "gradient", label: "Gradient" },
+    ],
+    get: (l) => (l.gradient.on ? "gradient" : "solid"),
+    // A first gradient starts from the shape's own color and fades out.
+    set: (v, l) => ({ gradient: v === "gradient" ? { on: true, ...(l.gradient.from === "#000000" && l.gradient.to === "#00000000" ? { from: l.fill.color, to: `${l.fill.color.slice(0, 7)}00` } : {}) } : { on: false } }),
+    undo: "Fill",
+    full: true,
+  });
+  fillKind.setAttribute("aria-label", "Fill kind");
+  fill.body.append(
+    fillKind,
+    p.dyn(
+      () => (p.read((l) => l.gradient.on).value ? "g" : "s"),
+      (sp, k) =>
+        k === "s"
+          ? sp.color({ get: (l) => l.fill.color, set: (v) => ({ fill: { color: v } }), tip: "Fill color", undo: "Fill color" })
+          : sp.gradient({
+              from: { get: (l) => l.gradient.from, set: (v) => ({ gradient: { from: v } }) },
+              to: { get: (l) => l.gradient.to, set: (v) => ({ gradient: { to: v } }) },
+              angle: { get: (l) => l.gradient.angle, set: (v) => ({ gradient: { angle: v } }) },
+              swap: (l) => ({ gradient: { from: l.gradient.to, to: l.gradient.from } }),
+              undo: "Fill gradient",
+            }),
+    ),
+  );
   out.push(sec(fill, 11));
 
   const stroke = p.section("shape-stroke", "Stroke", { toggle: { get: (l) => l.stroke.on, set: (b) => ({ stroke: { on: b } }), undo: "Stroke" } });
@@ -2102,26 +2152,6 @@ function canvasSections(p) {
   );
   out.push(sec(bgSec, 11));
 
-  const view = p.section("canvas-view", "Guides");
-  const viewToggle = (label, cmd, key, tip) => {
-    const t = toggle({
-      label,
-      tip,
-      value: !!ctx.prefs?.get?.(key, true),
-      onChange: (b) => {
-        if (ctx.commands?.get?.(cmd)) ctx.commands.run(cmd);
-        else ctx.prefs?.set?.(key, b);
-        setTimeout(() => t.set(!!ctx.prefs?.get?.(key, true)), 0);
-      },
-    });
-    p.onUpdate(() => t.set(!!ctx.prefs?.get?.(key, true)));
-    return t;
-  };
-  view.body.append(
-    viewToggle("Safe zones", "view.safe-zones", "safeZones", "Show where the platform covers the image"),
-    viewToggle("Snapping", "view.snapping", "snap", "Snap to the center, edges and other layers")
-  );
-  out.push(sec(view, 12));
   return out;
 }
 

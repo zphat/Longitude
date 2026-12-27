@@ -13,6 +13,7 @@ import { keysLabel } from "../app/context.js";
 import { THEMES } from "./theme.js";
 import { countsText, packCounts, plural, listText } from "../mods/packs.js";
 import { ensureModIcons, ensureModStyles } from "../mods/ui.js";
+import { kitAssets } from "../app/kit.js";
 
 export { ensureModIcons, ensureModStyles } from "../mods/ui.js";
 
@@ -846,7 +847,7 @@ function storageGroup(ctx, env) {
       gc.setDisabled(true);
       gc.setLabel("Clearing...");
       try {
-        const keep = ctx.store?.referencedAssets?.() || [];
+        const keep = [...(ctx.store?.referencedAssets?.() || []), ...kitAssets(ctx)];
         const n = await ctx.assets.gc([...keep]);
         toast(ctx, n ? `Cleared ${plural(n, "unused image")}.` : "No unused images to clear.", { kind: n ? "ok" : "info" });
       } catch (err) {
@@ -1477,7 +1478,7 @@ function credits(ctx) {
       license ? h("span", { class: "credit-lic num" }, license) : null
     );
   rows.push(h("div", { class: "pack-review-label micro" }, "Interface"));
-  rows.push(line("Manrope", "Mikhail Sharanda", "OFL-1.1"), line("Syne", "Bonjour Monde", "OFL-1.1"), line("Space Mono", "Colophon Foundry", "OFL-1.1"), line("Lucide icons", "Lucide contributors", "ISC"));
+  rows.push(line("Manrope", "Mikhail Sharanda", "OFL-1.1"), line("Syne", "Bonjour Monde", "OFL-1.1"), line("Lucide icons", "Lucide contributors", "ISC"));
   const bundled = (ctx.fonts?.list() || []).filter((f) => f.source === "bundled");
   if (bundled.length) {
     rows.push(h("div", { class: "pack-review-label micro" }, "Fonts"));

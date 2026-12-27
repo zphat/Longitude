@@ -36,6 +36,13 @@ export const loadExportDialog = sheetModule(() => import("./exportdialog.js"));
 export const loadFeedPreview = sheetModule(() => import("./feedpreview.js"));
 export const loadQuickTools = sheetModule(() => import("./quicktools.js"));
 
+export const loadCompose = once(() => import("../features/compose.js"));
+const libraryCss = () => loadStyle(new URL("../../css/library.css", import.meta.url).href);
+// The side drawer: layouts, text looks, elements, My kit.
+export const loadLibrary = once(() => Promise.all([import("./library.js"), loadCompose(), libraryCss()]).then(([m]) => m));
+// Cards with the layouts drawn on them, for Home.
+export const loadLayoutCards = once(() => Promise.all([import("./layoutcards.js"), libraryCss()]).then(([m]) => m));
+
 function cannotOpen(ctx, what, err) {
   console.error(`${what} could not load.`, err);
   ctx?.ui?.toast?.(`${what} could not open. Reload Longitude and try again.`, { kind: "error" });
@@ -54,6 +61,14 @@ export function openFeedPreview(ctx, opts) {
   return loadFeedPreview().then(
     (m) => m.openFeedPreview(ctx, opts),
     (err) => cannotOpen(ctx, "The feed preview", err),
+  );
+}
+
+// Opens the drawer on a tab, or closes it when that tab is showing already.
+export function openLibrary(ctx, tab, { keep = false } = {}) {
+  return loadLibrary().then(
+    (m) => m.toggleLibrary(ctx, tab, { keep }),
+    (err) => cannotOpen(ctx, "The library", err),
   );
 }
 
@@ -114,7 +129,17 @@ export function registerExportCommands(ctx) {
     icon: "play-rect",
     keywords: "youtube spotify mock home search sidebar up next phone real size",
     when: hasDoc,
-    run: (c) => openFeedPreview(c),
+    run: (c, args) => openFeedPreview(c, args),
+  });
+  reg({
+    id: "view.check",
+    title: "Check this thumbnail",
+    group: "View",
+    keys: ["Shift+F"],
+    icon: "check",
+    keywords: "readable contrast small text badge safe zone problems fix",
+    when: hasDoc,
+    run: (c) => openFeedPreview(c, { check: true }),
   });
   reg({
     id: "tools.compress",
@@ -141,8 +166,38 @@ export function registerExportCommands(ctx) {
     run: (c, args) => openQuickTool("convert", c, args),
   });
 
+  // ---- composing: compose.js loads with the first of these
+  const sel = (c) => c.store?.selected?.() || [];
+  const picture = (c) => {
+    const s = sel(c);
+    return s.length === 1 && s[0].type === "image" && s[0].asset && !s[0].locked ? s[0] : null;
+  };
+  const compose = (fn) => (c, args) =>
+    loadCompose().then(
+      (m) => fn(m, c, args || {}),
+      (err) => cannotOpen(c, "This", err),
+    );
+  reg({ id: "style.copy", title: "Copy style", group: "Edit", icon: "brush", keys: ["Mod+Alt+C"], keywords: "look format painter effects", when: (c) => sel(c).length === 1, run: compose((m, c) => m.copyStyle(c)) });
+  reg({ id: "style.paste", title: "Paste style", group: "Edit", icon: "brush", keys: ["Mod+Alt+V"], keywords: "look format painter effects apply", when: (c) => sel(c).some((l) => !l.locked), run: compose((m, c) => m.pasteStyle(c)) });
+  reg({ id: "image.enhance", title: "Auto enhance", group: "Image", icon: "wand", keywords: "fix light color contrast brighten pop improve photo", when: (c) => sel(c).some((l) => l.type === "image" && l.asset && !l.locked), run: compose((m, c) => m.autoEnhance(c, sel(c).filter((l) => l.type === "image" && !l.locked).map((l) => l.id))) });
+  reg({ id: "image.text-behind", title: "Put text behind the subject", group: "Image", icon: "text-behind", keywords: "words between person background depth", when: (c) => !!picture(c), run: compose((m, c) => picture(c) && m.textBehind(c, picture(c).id)) });
+  reg({ id: "image.split", title: "Split subject and background", group: "Image", icon: "layers", keywords: "separate two layers cutout", when: (c) => !!picture(c), run: compose((m, c) => picture(c) && m.splitSubject(c, picture(c).id)) });
+  reg({ id: "image.blur-bg", title: "Blur the background", group: "Image", icon: "blur", keywords: "depth focus portrait soft dim", when: (c) => !!picture(c), run: compose((m, c) => picture(c) && m.splitSubject(c, picture(c).id, { blur: 24, dim: 8 })) });
+  reg({ id: "kit.save", title: "Save to My kit", group: "Edit", icon: "bookmark", keywords: "keep reuse logo brand style color library", when: (c) => sel(c).length > 0, run: compose((m, c) => m.saveToKit(c)) });
+  reg({ id: "file.new-version", title: "Try another version", group: "File", icon: "versions", keywords: "a b test compare variant copy alternative", when: hasDoc, run: compose((m, c) => m.newVersion(c)) });
+  reg({ id: "file.make-size", title: "Make another size", group: "File", icon: "scaling", keywords: "resize copy square shorts spotify cover banner rearrange magic", when: hasDoc, run: compose((m, c, args) => (args.width || args.preset ? m.makeSize(c, args) : c.ui.openSizes?.())) });
+
+  // ---- the drawer
+  const drawer = (tab) => (c, args) => openLibrary(c, args?.tab || tab, args);
+  reg({ id: "view.library", title: "Open the library", group: "View", icon: "layout", keywords: "drawer panel layouts styles elements kit", hidden: true, when: hasDoc, run: drawer("layouts") });
+  reg({ id: "library.layouts", title: "Layouts", group: "Insert", icon: "layout", keys: ["L"], keywords: "template start ready made design", when: hasDoc, run: drawer("layouts") });
+  reg({ id: "library.text", title: "Text styles", group: "Insert", icon: "type", keys: ["Shift+T"], keywords: "look preset font effect", when: hasDoc, run: drawer("text") });
+  reg({ id: "library.elements", title: "Elements", group: "Insert", icon: "shapes", keys: ["S"], keywords: "shapes stickers emoji fade rays badge", when: hasDoc, run: drawer("elements") });
+  reg({ id: "library.kit", title: "My kit", group: "Insert", icon: "bookmark", keywords: "saved logo brand styles colors", when: hasDoc, run: drawer("kit") });
+
   ctx.ui = ctx.ui || {};
   const mine = {
+    openLibrary: (tab, opts) => openLibrary(ctx, tab, opts),
     openExport: (opts) => openExport(ctx, opts),
     openFeedPreview: (opts) => openFeedPreview(ctx, opts),
     openQuickTool: (kind, opts) => openQuickTool(kind, ctx, opts),
@@ -171,6 +226,15 @@ export const ON_DEMAND = [
   "../features/bgremove/engine.js",
   "../features/bgremove/pipeline.js",
   "../features/bgremove/runner.js",
+  "./library.js",
+  "./layoutcards.js",
+  "../features/compose.js",
+  "../features/check.js",
+  "../library/layouts.js",
+  "../library/textstyles.js",
+  "../library/adapt.js",
+  "../library/emoji.js",
+  "../app/kit.js",
 ].map((p) => new URL(p, import.meta.url).href);
 
 // The service worker serves these from one cache that every tab shares, and
@@ -203,6 +267,7 @@ export function warmOnIntent(root = globalThis.document, extra = []) {
     ['[data-cmd="file.export"]', loadExportDialog],
     ['[data-cmd="view.feed-preview"]', loadFeedPreview],
     [".tool-card", loadQuickTools],
+    ["[data-library]", loadLibrary],
     ...extra,
   ]);
   const onIntent = (e) => {

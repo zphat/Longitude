@@ -7,7 +7,7 @@
 
 import { isTextEntry } from "../ui/dom.js";
 import { keysLabel } from "../app/context.js";
-import { normalizeLayer, cloneLayer, createLayer } from "../core/model.js";
+import { normalizeLayer, cloneLayer, createLayer, regroup } from "../core/model.js";
 import { aabb, unionBox } from "../core/geometry.js";
 
 export const CLIP_KEY = "longitude-layers";
@@ -99,6 +99,7 @@ export function createClipboard(core) {
       c.y += dy;
       return c;
     });
+    regroup(out);
     core.flashNextAdd = true;
     const ids = store.add(out, { label: "Paste" });
     const missing = out.some((l) => l.type === "image" && ((l.asset && !ctx.assets?.has?.(l.asset)) || (l.mask && !ctx.assets?.has?.(l.mask))));

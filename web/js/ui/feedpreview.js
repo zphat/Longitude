@@ -1,16 +1,18 @@
 // Feed preview (SPEC 1.9): the design at real size in mock YouTube and
 // Spotify layouts, dark or light, with a "view from a distance" slider.
 // Everything around the design is drawn here: no real channels, no logos,
-// no outside images.
+// no outside images. Versions of a design (A, B, ...) can be shown one by one
+// or beside each other, and the check lists what will not work at this size.
 
 import { h, on, disposer, debounce } from "./dom.js";
 import { icon } from "./icons.js";
-import { segmented, slider, iconButton } from "./controls.js";
+import { button, segmented, slider, iconButton } from "./controls.js";
 import { renderToCanvas } from "../core/render.js";
 import { mulberry32, hashString } from "../core/effects.js";
 import { encode, resizeCanvas } from "../features/compress.js";
 import { aspectLabel } from "../features/presets.js";
 import { openSheet, ensureIcons } from "./quicktools.js";
+import { checkDesign, applyFix, fixAll } from "../features/check.js";
 
 // ---- pure helpers ---------------------------------------------------------------
 
@@ -231,13 +233,26 @@ function mineAvatar(cls) {
 }
 
 function mineImage(state, fit) {
-  return h("img", { class: ["fp-img", fit], src: state.url, alt: "Your design", draggable: "false", decoding: "async" });
+  return h("img", { class: ["fp-img", fit], src: state.url, alt: state.letter ? `Version ${state.letter}` : "Your design", draggable: "false", decoding: "async" });
+}
+
+// Every place the design is shown in: one, or one per version side by side.
+const placesOf = (state) => (state.all?.length ? state.all.map((v) => ({ ...state, url: v.url, letter: v.label })) : [state]);
+
+// `count` cards made by card(state, mine, seed), with the design's from `at` on.
+function fill(state, card, count, at, seed) {
+  const mine = at < 0 ? [] : placesOf(state);
+  return Array.from({ length: Math.max(count, at + mine.length) }, (_, i) => {
+    const m = mine[i - at];
+    return card(m || state, !!m, seed + i);
+  });
 }
 
 // One thumbnail slot. w x hgt is the real CSS size the platform uses.
 function thumb(state, { mine, seed, w, hgt, cls, kind = "video", duration = true }) {
   const box = h("div", { class: ["fp-thumb", mine && "mine", cls] });
   if (mine) box.append(mineImage(state, kind === "cover" ? "cover" : "contain"));
+  if (mine && state.letter) box.append(h("span", { class: "fp-letter" }, state.letter));
   else box.append(mockCanvas(seed, w, hgt, kind));
   if (duration) {
     const r = seeded(seed + 101);
@@ -307,8 +322,7 @@ function ytCard(state, mine, seed) {
 const HOME_CHIPS = ["All", "Music", "Gaming", "News", "Podcasts", "Live", "Cooking", "Recently uploaded", "Watched", "New to you"];
 
 function ytHome(state) {
-  const cards = Array.from({ length: 12 }, (_, i) => ytCard(state, i === 1, 40 + i));
-  return h("div", { class: "fp-yt-home" }, chips(HOME_CHIPS), h("div", { class: "fp-yt-grid" }, cards));
+  return h("div", { class: "fp-yt-home" }, chips(HOME_CHIPS), h("div", { class: "fp-yt-grid" }, fill(state, ytCard, 12, state.all?.length ? 0 : 1, 40)));
 }
 
 function ytResult(state, mine, seed) {
@@ -335,7 +349,7 @@ function ytSearch(state) {
     "div",
     { class: "fp-yt-searchpage" },
     chips(["All", "Videos", "Shorts", "Unwatched", "Recently uploaded", "Live"]),
-    h("div", { class: "fp-yt-results" }, [ytResult(state, true, 70), ytResult(state, false, 71), ytResult(state, false, 72), ytResult(state, false, 73)]),
+    h("div", { class: "fp-yt-results" }, fill(state, ytResult, 4, 0, 70)),
   );
 }
 
@@ -429,7 +443,7 @@ function ytPhone(state) {
       icon("search"),
     ),
     chips(["All", "Music", "Gaming", "Live", "News"], "sm"),
-    h("div", { class: "fp-phone-feed" }, [ytPhoneItem(state, true, 150), ytPhoneItem(state, false, 151), ytPhoneItem(state, false, 152)]),
+    h("div", { class: "fp-phone-feed" }, fill(state, ytPhoneItem, 3, 0, 150)),
     h(
       "div",
       { class: "fp-phone-nav" },
@@ -472,7 +486,7 @@ function spCard(state, mine, seed) {
   return h(
     "div",
     { class: ["fp-sp-card", mine && "mine"] },
-    mine ? h("div", { class: "fp-sp-cover md" }, mineImage(state, "cover")) : h("div", { class: "fp-sp-cover md" }, mockCanvas(seed, 172, 172, "cover")),
+    mine ? h("div", { class: "fp-sp-cover md" }, mineImage(state, "cover"), state.letter ? h("span", { class: "fp-letter" }, state.letter) : null) : h("div", { class: "fp-sp-cover md" }, mockCanvas(seed, 172, 172, "cover")),
     mine ? bind("title", "div", "fp-sp-ctitle") : h("div", { class: "fp-sp-ctitle mock" }, bar(r(55, 90), "t")),
     mine ? h("div", { class: "fp-sp-csub" }, bind("channel")) : h("div", { class: "fp-sp-csub mock" }, bar(r(40, 75), "s"), bar(r(25, 50), "s")),
   );
@@ -484,7 +498,7 @@ function spShows(state) {
       "section",
       { class: "fp-sp-shelf" },
       h("div", { class: "fp-sp-shelf-head" }, h("h3", null, title), h("span", { class: "fp-sp-more" }, "Show all")),
-      h("div", { class: "fp-sp-cards" }, Array.from({ length: 6 }, (_, i) => spCard(state, i === mineAt, start + i))),
+      h("div", { class: "fp-sp-cards" }, fill(state, spCard, 6, mineAt, start)),
     );
   return h(
     "div",
@@ -619,7 +633,7 @@ const zoomSupported = () => {
 
 let current = null;
 
-export function openFeedPreview(ctx) {
+export function openFeedPreview(ctx, { check = false } = {}) {
   if (current && !current.sheet.closed) return current.handle;
   const doc = ctx.store?.doc;
   if (!doc) {
@@ -631,12 +645,17 @@ export function openFeedPreview(ctx) {
   let st = normalizeFeedState(ctx.prefs?.get?.("feedPreview", {}) || {});
   const view = {
     url: "",
+    all: null,
     tint: "rgb(60, 60, 70)",
     title: String(ctx.prefs?.get?.("feedTitle", FEED_DEFAULTS.title) ?? FEED_DEFAULTS.title),
     channel: String(ctx.prefs?.get?.("feedChannel", FEED_DEFAULTS.channel) ?? FEED_DEFAULTS.channel),
   };
   let ready = false;
   let failed = "";
+  const made = new Map(); // design id -> { url, tint }
+  let set = []; // the versions, [{ id, label, doc }]; empty when there is one
+  let shown = doc.id; // the version in the mock, or "all"
+  let checking = 0;
 
   const sheet = openSheet({
     label: "Preview in a feed",
@@ -646,7 +665,7 @@ export function openFeedPreview(ctx) {
     onClose() {
       saveText.flush();
       d.dispose();
-      if (view.url) URL.revokeObjectURL(view.url);
+      for (const v of made.values()) URL.revokeObjectURL(v.url);
       if (current?.sheet === sheet) current = null;
     },
     onKeyDown(e) {
@@ -690,7 +709,11 @@ export function openFeedPreview(ctx) {
       applyScheme();
     },
   });
-  const topRight = h("div", { class: "island fp-island fp-top-right" }, schemeSeg);
+  const checkBtn = button({ label: "Check", icon: "check", kind: "ghost", tip: "What will not read at this size", onClick: () => showCheck(checkBox.hidden) });
+  checkBtn.classList.add("tcheck-btn");
+  const topRight = h("div", { class: "island fp-island fp-top-right" }, checkBtn, schemeSeg);
+  const checkBox = h("section", { class: "island fp-island tcheck", "aria-label": "Thumbnail check", hidden: true });
+  const versionHost = h("div", { class: "fp-versions" });
 
   // ---- bottom island
   const titleInput = h("input", { type: "text", class: "fp-input wide", value: view.title, placeholder: FEED_DEFAULTS.title, "aria-label": "Video title", spellcheck: "true" });
@@ -711,12 +734,13 @@ export function openFeedPreview(ctx) {
   const bottom = h(
     "div",
     { class: "island fp-island fp-bottom" },
+    versionHost,
     h("label", { class: "fp-field" }, h("span", { class: "micro" }, "Title"), titleInput),
     h("label", { class: "fp-field" }, h("span", { class: "micro" }, "Channel"), channelInput),
     h("div", { class: "fp-distance" }, distance),
   );
 
-  sheet.panel.append(stage, topLeft, topCenter, topRight, bottom, notice);
+  sheet.panel.append(stage, topLeft, topCenter, topRight, checkBox, bottom, notice);
 
   // ---- behavior
 
@@ -732,7 +756,7 @@ export function openFeedPreview(ctx) {
     } else viewSeg.value = st.view;
     platformSeg.value = st.platform;
     schemeSeg.value = st.scheme;
-    topRight.hidden = st.platform === "spotify";
+    schemeSeg.hidden = st.platform === "spotify";
   }
 
   function setState(patch, { rebuild = true } = {}) {
@@ -827,22 +851,145 @@ export function openFeedPreview(ctx) {
   build();
   sheet.focus(closeBtn);
 
-  (async () => {
+  // ---- pictures of the design and its versions
+
+  const live = () => ctx.store.doc;
+  const docOf = (id) => (id === doc.id ? live() : set.find((v) => v.id === id)?.doc);
+
+  async function picture(id, { fresh = false } = {}) {
+    if (made.has(id) && !fresh) return made.get(id);
+    const d0 = docOf(id);
+    const canvas = await renderToCanvas(d0, { scale: previewRenderScale(d0.width, d0.height), assets: ctx.assets, fonts: ctx.fonts, background: true, slots: true });
+    const opaque = d0.background?.kind !== "transparent";
+    const blob = await encode(canvas, opaque ? { type: "image/jpeg", quality: 0.95 } : { type: "image/png" });
+    if (sheet.closed) return null;
+    const old = made.get(id);
+    made.set(id, { url: URL.createObjectURL(blob), tint: tintFrom(averageColor(canvas)) });
+    if (old) setTimeout(() => URL.revokeObjectURL(old.url), 2000);
+    return made.get(id);
+  }
+
+  async function show(id = shown, opts) {
+    shown = id;
     try {
-      const scale = previewRenderScale(doc.width, doc.height);
-      const canvas = await renderToCanvas(doc, { scale, assets: ctx.assets, fonts: ctx.fonts, background: true });
-      const opaque = doc.background?.kind !== "transparent";
-      const blob = await encode(canvas, opaque ? { type: "image/jpeg", quality: 0.95 } : { type: "image/png" });
-      if (sheet.closed) return;
-      view.url = URL.createObjectURL(blob);
-      view.tint = tintFrom(averageColor(canvas));
+      if (id === "all") {
+        const all = [];
+        for (const v of set) all.push({ label: v.label, ...(await picture(v.id, opts)) });
+        if (sheet.closed || shown !== id) return;
+        Object.assign(view, { all, url: all[0].url, tint: all[0].tint });
+      } else {
+        const p = await picture(id, opts);
+        if (!p || sheet.closed || shown !== id) return;
+        Object.assign(view, { all: null, url: p.url, tint: p.tint });
+      }
       ready = true;
     } catch (err) {
       console.error(err);
       failed = err?.message || "The preview could not be drawn.";
     }
     if (!sheet.closed) build();
-  })();
+  }
+
+  // ---- versions: A, B, ... and side by side
+
+  function paintVersions() {
+    const tryAnother = button({
+      label: set.length ? "New version" : "Try another version",
+      icon: "versions",
+      kind: "ghost",
+      tip: "Makes a copy to change, kept beside this one",
+      onClick: () => {
+        sheet.close();
+        ctx.commands.run("file.new-version");
+      },
+    });
+    if (!set.length) return versionHost.replaceChildren(tryAnother);
+    const pick = segmented({
+      value: shown,
+      options: [...set.map((v) => ({ value: v.id, label: v.label, tip: `Version ${v.label}` })), { value: "all", label: "Side by side" }],
+      onChange: (id) => {
+        show(id);
+        paintVersions();
+      },
+    });
+    const other = shown !== "all" && shown !== doc.id ? set.find((v) => v.id === shown) : null;
+    const edit = other
+      ? button({
+          label: `Edit ${other.label}`,
+          onClick: () => {
+            sheet.close();
+            ctx.commands.run("file.open", { id: other.id });
+          },
+        })
+      : null;
+    versionHost.replaceChildren(pick, edit || tryAnother);
+  }
+
+  // ---- the check
+
+  async function runCheck() {
+    const turn = ++checking;
+    const issues = await checkDesign(ctx, live());
+    if (sheet.closed || turn !== checking) return;
+    const fixes = issues.filter((i) => i.level === "fix");
+    checkBtn.classList.toggle("found", fixes.length > 0);
+    checkBtn.setLabel?.(fixes.length ? `Check: ${fixes.length}` : "Check");
+    const redo = async (one) => {
+      if (one) applyFix(ctx, one);
+      else await fixAll(ctx);
+      if (sheet.closed) return;
+      await Promise.all([show(shown, { fresh: true }), runCheck()]);
+      // The button that was pressed is gone: keep the keyboard in the list.
+      checkBox.querySelector(".tcheck-list .btn, .icon-btn")?.focus({ preventScroll: true });
+    };
+    const canFix = issues.filter((i) => i.fix);
+    checkBox.replaceChildren(
+      h(
+        "div",
+        { class: "tcheck-head" },
+        h("h3", null, fixes.length ? (fixes.length === 1 ? "One thing to fix" : `${fixes.length} things to fix`) : "Reads well"),
+        canFix.length > 1 ? button({ label: "Fix all", kind: "ghost", onClick: () => redo(null) }) : null,
+        iconButton({ icon: "x", tip: "Close", size: "sm", onClick: () => showCheck(false) }),
+      ),
+      issues.length
+        ? h(
+            "ul",
+            { class: "tcheck-list" },
+            issues.map((i) =>
+              h(
+                "li",
+                { class: i.level },
+                icon(i.level === "fix" ? "alert-triangle" : "info", { size: "sm" }),
+                h("div", null, h("b", null, i.title), h("p", null, i.text)),
+                i.fix ? button({ label: i.fix.label, onClick: () => redo(i) }) : null,
+              ),
+            ),
+          )
+        : h("p", { class: "tcheck-ok" }, "Words are big enough, nothing is covered and the contrast is good."),
+    );
+  }
+
+  function showCheck(on) {
+    checkBox.hidden = !on;
+    checkBtn.setAttribute("aria-pressed", String(on));
+  }
+
+  paintVersions();
+  show();
+  showCheck(check);
+  runCheck();
+  if (doc.versions && ctx.projects?.versions) {
+    ctx.projects.versions(doc.versions.set).then(
+      (list) => {
+        if (sheet.closed) return;
+        const others = list.filter((v) => v.id !== doc.id);
+        if (!others.length) return;
+        set = [...others, { id: doc.id, label: doc.versions.label, doc }].sort((a, b) => (a.label < b.label ? -1 : 1));
+        paintVersions();
+      },
+      (err) => console.warn("The other versions could not be read.", err),
+    );
+  }
 
   const handle = { close: () => sheet.close() };
   current = { sheet, handle };

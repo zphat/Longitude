@@ -327,6 +327,7 @@ function trapTab(e, root) {
 // sheet (onKeyDown may take it first).
 export function openSheet({ label, className, onClose, onKeyDown, full = false, ui = null } = {}) {
   ensureIcons();
+  ui?.clearToasts?.();
   const prevFocus = document.activeElement;
   const panel = h("div", { class: ["xp-sheet", className], role: "dialog", "aria-modal": "true", "aria-label": label || "Dialog", tabindex: "-1" });
   const backdrop = h("div", { class: ["xp-backdrop", full && "full"] }, panel);

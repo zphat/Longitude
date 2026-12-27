@@ -550,6 +550,7 @@ export async function duplicateDesign(ctx, id, { thumb = null } = {}) {
   const copy = structuredClone(doc);
   copy.id = uid("doc");
   copy.name = copyName(doc.name);
+  copy.versions = null;
   copy.meta = { created: Date.now(), updated: Date.now() };
   await ctx.projects.save(copy, thumb || null);
   return copy;
@@ -930,6 +931,31 @@ export function registerCoreCommands(ctx) {
       const hide = sel.some((l) => !l.hidden);
       ctx.store.patch(sel.map((l) => l.id), { hidden: hide }, { label: hide ? "Hide" : "Show" });
     },
+  });
+  reg({
+    id: "layer.group",
+    title: "Group",
+    group: "Layer",
+    icon: "group",
+    keys: ["Mod+G"],
+    keywords: "together combine join",
+    when: (ctx) => {
+      const sel = selected(ctx);
+      return sel.length > 1 && !(sel[0].group && sel.every((l) => l.group === sel[0].group));
+    },
+    run: (ctx) => {
+      if (ctx.store.group(ctx.store.selection)) ctx.ui.toast?.("Grouped. Double-click to reach one layer inside.", { kind: "ok", id: "group", timeout: 2600 });
+    },
+  });
+  reg({
+    id: "layer.ungroup",
+    title: "Ungroup",
+    group: "Layer",
+    icon: "ungroup",
+    keys: ["Mod+Shift+G"],
+    keywords: "separate split apart",
+    when: (ctx) => selected(ctx).some((l) => l.group),
+    run: (ctx) => ctx.store.ungroup(ctx.store.selection),
   });
   reg({ id: "layer.flip-h", title: "Flip horizontal", group: "Layer", icon: "flip-h", keys: ["Shift+H"], keywords: "mirror", when: anyMovable, run: (ctx) => flip(ctx, "h") });
   reg({ id: "layer.flip-v", title: "Flip vertical", group: "Layer", icon: "flip-v", keys: ["Shift+V"], keywords: "mirror upside down", when: anyMovable, run: (ctx) => flip(ctx, "v") });

@@ -2,7 +2,7 @@
 //
 // Shows two extension points:
 //   - a command ("Classic meme text") that adds two text layers as one undo step
-//   - an inspector section ("Meme") for selected text layers
+//   - a command that gives selected text the look
 //
 // Everything the mod adds goes through api.*.register(), so turning the mod off
 // in Settings > Mods removes it again. No deactivate() is needed.
@@ -13,7 +13,7 @@ export const manifest = {
   version: "1.0.0",
   author: "Longitude",
   homepage: "https://github.com/zphat/Longitude/tree/main/web/mods/meme-classic",
-  description: "Top and bottom text in Impact, white with a black outline. Adds a command and a Meme section for text.",
+  description: "Top and bottom text in Impact, white with a black outline. Adds two commands: top and bottom text, and the look for selected text.",
   apiVersion: 1,
 };
 
@@ -102,20 +102,5 @@ export function activate(api) {
     keywords: "meme impact white black outline uppercase",
     when: (api) => selectedText(api).length > 0,
     run: (api) => makeClassic(api, selectedText(api)),
-  });
-
-  api.inspector.register({
-    id: "meme-classic",
-    title: "Meme",
-    order: 16,
-    when: (layers) => layers.length > 0 && layers.every((l) => l.type === "text"),
-    render(body, layers, api) {
-      const { button } = api.controls;
-      body.append(
-        api.h("p", { class: "mod-hint" }, "Impact, white fill, black outline, all caps."),
-        button({ label: "Make it classic", wide: true, onClick: () => makeClassic(api, selectedText(api)) }),
-        button({ label: "Add top and bottom text", kind: "ghost", wide: true, onClick: () => api.commands.run("meme-classic.add") })
-      );
-    },
   });
 }

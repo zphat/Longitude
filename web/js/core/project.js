@@ -173,6 +173,7 @@ export async function importProject(fileOrBlob, assets, fonts) {
     }
   }
   doc.id = uid("doc");
+  doc.versions = null; // the other versions are not in the file
   if (missing.length) console.warn(`${missing.length} image(s) in this file could not be restored.`);
   // Pictures that will show as empty boxes: entries that failed, and layers
   // whose image is neither in the file nor in this browser.
