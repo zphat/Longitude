@@ -51,7 +51,7 @@ const WIDE = [
   },
   {
     id: "text-behind",
-    label: "Words behind",
+    label: "Text behind",
     background: plain("#2a3438"),
     layers: () => [
       slot("photo", "Background", 640, 360, 1280, 720),

@@ -1207,7 +1207,7 @@ function textSections(p) {
   );
   out.push(sec(stroke2, 13));
 
-  const pill = p.section("text-bg", "Box behind words", { open: false, toggle: { get: (l) => l.bg.on, set: (b) => ({ bg: { on: b } }), undo: "Text background" } });
+  const pill = p.section("text-bg", "Box behind text", { open: false, toggle: { get: (l) => l.bg.on, set: (b) => ({ bg: { on: b } }), undo: "Text background" } });
   pill.body.append(
     p.color({ get: (l) => l.bg.color, set: (v) => ({ bg: { color: v } }), tip: "Background color", undo: "Background color" }),
     p.range("Opacity", { get: (l) => Math.round(l.bg.opacity * 100), set: (v) => ({ bg: { opacity: v / 100 } }), min: 0, max: 100, unit: "%", undo: "Background opacity", def: 100 }),
@@ -2048,13 +2048,13 @@ function wordsSection(p) {
       .filter((l) => l.type === "text" && !l.hidden && !l.locked)
       .sort((a, b) => a.y - b.y || a.x - b.x)
       .slice(0, WORDS_MAX);
-  const s = p.section("canvas-words", "Words");
+  const s = p.section("canvas-words", "Text");
   s.body.append(
     p.dyn(
       () => texts().map((l) => l.id).sort().join(),
       (sp) =>
         texts().map((l, i) => {
-          const el = h("textarea", { class: "insp-name insp-word", rows: 1, "aria-label": `Words ${i + 1}`, spellcheck: "true" });
+          const el = h("textarea", { class: "insp-name insp-word", rows: 1, "aria-label": `Text ${i + 1}`, spellcheck: "true" });
           const fit = () => (el.rows = Math.min(4, el.value.split("\n").length));
           const upd = () => {
             const now = ctx.store.get(l.id);

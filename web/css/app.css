@@ -735,7 +735,7 @@ body.ui-hidden .zoombar {
   font-weight: 600;
   white-space: nowrap;
 }
-@media (max-width: 1199px) {
+@media (max-width: 899px) {
   .zoom-island .icon-btn.worded span {
     display: none;
   }
@@ -1720,9 +1720,6 @@ input.palette-input::placeholder {
 }
 .start-all {
   margin-left: auto;
-  margin-right: -8px;
-  padding: 0 8px 0 12px;
-  color: var(--muted);
 }
 .start-grid {
   display: grid;
@@ -2084,8 +2081,7 @@ input.palette-input::placeholder {
   margin-left: auto;
   color: var(--muted);
 }
-.recent-more:hover,
-.start-all:hover {
+.recent-more:hover {
   color: var(--text);
 }
 .recent-grid {

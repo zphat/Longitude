@@ -309,6 +309,9 @@ Deno.test("effects helpers", () => {
   assert.equal(r1(), r2(), "seeded randomness repeats");
   const out = fx.stickerOutline(new FakeCanvas(50, 50), 10, "#fff");
   assert.equal(out.width, 50);
+  // Neighboring stamps stay close enough that a square corner looks round.
+  for (const r of [3, 10, 20, 34]) assert.ok((2 * Math.PI * r) / fx.outlineStamps(r) <= 1.25, `radius ${r}`);
+  assert.equal(fx.outlineStamps(400), 180);
 });
 
 Deno.test("cache: turning a shape or filter mod on or off redraws cached composites", async () => {

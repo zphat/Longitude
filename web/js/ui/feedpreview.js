@@ -709,7 +709,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
       applyScheme();
     },
   });
-  const checkBtn = button({ label: "Check design", icon: "eye", kind: "ghost", tip: "Finds words that are too small, hidden or hard to read", onClick: () => showCheck(checkBox.hidden) });
+  const checkBtn = button({ label: "Check for problems", icon: "eye", kind: "ghost", tip: "Finds words that are too small, hidden or hard to read", onClick: () => showCheck(checkBox.hidden) });
   checkBtn.classList.add("tcheck-btn");
   const exportBtn = button({
     label: "Export",
@@ -728,7 +728,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
   const titleInput = h("input", { type: "text", class: "fp-input wide", value: view.title, placeholder: FEED_DEFAULTS.title, "aria-label": "Video title", spellcheck: "true" });
   const channelInput = h("input", { type: "text", class: "fp-input", value: view.channel, placeholder: FEED_DEFAULTS.channel, "aria-label": "Channel name", spellcheck: "false" });
   const distance = slider({
-    label: "Distance",
+    label: "Viewing distance",
     min: 1,
     max: 3,
     step: 0.1,
@@ -942,7 +942,7 @@ export function openFeedPreview(ctx, { check = false } = {}) {
     if (sheet.closed || turn !== checking) return;
     const fixes = issues.filter((i) => i.level === "fix");
     checkBtn.classList.toggle("found", fixes.length > 0);
-    checkBtn.setLabel?.(fixes.length ? `Check design: ${fixes.length}` : "Check design");
+    checkBtn.setLabel?.(fixes.length ? `Problems: ${fixes.length}` : "Check for problems");
     const redo = async (one) => {
       if (one) applyFix(ctx, one);
       else await fixAll(ctx);

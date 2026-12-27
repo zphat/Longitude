@@ -442,7 +442,8 @@ Deno.test("ProjectStore: a window does not write over a newer copy saved in anot
     await b.load(doc.id);
     await a.load(doc.id);
     await b.save({ ...doc, name: "From B" });
-    await wait(20);
+    // Without a database the message between windows is the only signal: wait for it, however busy the computer is.
+    for (let i = 0; i < 100 && !a._theirs.has(doc.id); i++) await wait(20);
     await assert.rejects(() => a.save({ ...doc, name: "Stale A" }), (err) => err.code === "conflict" && /another Longitude window/.test(err.message));
     assert.equal((await a.load(doc.id)).name, "From B");
     await a.save({ ...doc, name: "A after reopening" });

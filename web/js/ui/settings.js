@@ -772,7 +772,6 @@ function storageGroup(ctx, env) {
     }
     const keep = button({
       label: "Keep my designs",
-      kind: "ghost",
       onClick: async () => {
         let ok = false;
         try {

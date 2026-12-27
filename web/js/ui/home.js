@@ -205,7 +205,7 @@ export function mountHome(ctx, el = document.getElementById("home")) {
   const startGrid = h("div", { class: "start-grid" });
   const blankBtn = () => startGrid.querySelector(".start-blank");
   const startTabs = h("div", { class: "start-tabs" });
-  const allSizes = h("button", { type: "button", class: "btn ghost start-all", "aria-haspopup": "dialog" }, h("span", null, "All sizes"), icon("chevron-down", { size: "sm" }));
+  const allSizes = h("button", { type: "button", class: "btn start-all", "aria-haspopup": "dialog" }, h("span", null, "All sizes"), icon("chevron-down", { size: "sm" }));
   allSizes.addEventListener("click", () =>
     openSizes(ctx, allSizes, {
       title: "Start blank in any size",

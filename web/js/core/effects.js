@@ -312,8 +312,11 @@ export function applyMask(src, mask, { crop = { x: 0, y: 0, w: 1, h: 1 }, maxSid
 
 // ---- outlines, glow and shadow -------------------------------------------------
 
+// Stamps around the circle: steps of 1.2 px or less, up to a cap that keeps big exports quick.
+export const outlineStamps = (r) => Math.round(Math.max(16, Math.min(180, (TAU * r) / 1.2)));
+
 // Sticker outline: the alpha silhouette stamped around a circle of offsets
-// (16-48 stamps by width), tinted, with the original drawn on top. Width is in
+// (about one a pixel, so square corners come out round, not stepped), tinted, with the original drawn on top. Width is in
 // pixels of `canvas`, which needs a transparent margin of at least `width`.
 // Returns `out` (a new canvas when not given).
 export function stickerOutline(canvas, width, color, out = null) {
@@ -329,13 +332,13 @@ export function stickerOutline(canvas, width, color, out = null) {
   ctx.clearRect(0, 0, w, h);
   const r = Math.max(0, Number(width) || 0);
   if (r >= 0.5) {
-    const n = Math.round(Math.max(16, Math.min(48, r * 1.25)));
+    const n = outlineStamps(r);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
       ctx.drawImage(canvas, Math.cos(a) * r, Math.sin(a) * r);
     }
     if (r > 6) {
-      const n2 = Math.max(12, n >> 1);
+      const n2 = Math.round(Math.max(12, Math.min(24, r * 0.625)));
       for (let i = 0; i < n2; i++) {
         const a = ((i + 0.5) / n2) * TAU;
         ctx.drawImage(canvas, Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55);
